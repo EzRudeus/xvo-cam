@@ -6,6 +6,35 @@ import React, { useEffect, useRef, useState } from "react";
 import qr from "qrcode-generator";
 import { Smartphone } from "lucide-react";
 
+async function preferNativeQuality(track, base) {
+  if ("contentHint" in track) track.contentHint = "detail";
+  try {
+    const caps = track.getCapabilities?.();
+    if (!caps) return;
+    const next = { ...base };
+    if (caps.width?.max) next.width = { ideal: caps.width.max };
+    else delete next.width;
+    if (caps.height?.max) next.height = { ideal: caps.height.max };
+    else delete next.height;
+    if (caps.resizeMode?.includes("none")) next.resizeMode = { exact: "none" };
+    await track.applyConstraints(next);
+  } catch {
+    // Retain the working capture if the driver can't apply these constraints.
+  }
+}
+
+async function preserveSendDetail(sender, highestQuality) {
+  if (!highestQuality) return;
+  try {
+    const params = sender.getParameters();
+    if (!params.encodings?.length) return;
+    params.degradationPreference = "maintain-resolution";
+    await sender.setParameters(params);
+  } catch {
+    // Let the browser control quality if it does not accept the preference.
+  }
+}
+
 function link(sender, update, receive, fail, usb = false) {
   const token = location.hash.slice(1);
   const ws = hosted
@@ -125,19 +154,22 @@ function link(sender, update, receive, fail, usb = false) {
       );
     },
     pause: (pause) => send({ pause }),
-    async share(facingMode, width = 1280) {
+    async share(facingMode, width = 0) {
       try {
         if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
           return end(
             "Camera requires trusted HTTPS or forwarded localhost. Try Android USB on the desktop.",
           );
         local?.getTracks().forEach((t) => t.stop());
+        const base = {
+          facingMode: { ideal: facingMode },
+          frameRate: { ideal: 30, max: 30 },
+        };
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
-            facingMode: { ideal: facingMode },
-            width: { ideal: width },
-            height: { ideal: Math.round((width * 9) / 16) },
-            frameRate: { ideal: 30, max: 30 },
+            ...base,
+            width: { ideal: width || 1920 },
+            height: { ideal: width ? Math.round((width * 9) / 16) : 1080 },
           },
           audio: false,
         });
@@ -146,18 +178,25 @@ function link(sender, update, receive, fail, usb = false) {
           return;
         }
         local = stream;
-        receive(stream);
         const track = stream.getVideoTracks()[0];
+        if (!width) await preferNativeQuality(track, base);
+        if (closed) return;
+        receive(stream);
+        const { width: captureWidth, height: captureHeight } = track.getSettings();
+        update({ capture: captureWidth && captureHeight ? `${captureWidth}×${captureHeight}` : "" });
         track.onended = () => end("Camera stopped.");
         const sender = peer.getSenders().find((s) => s.track?.kind === "video");
         track.enabled = !paused;
         if (sender) {
           await sender.replaceTrack(track);
+          await preserveSendDetail(sender, !width);
           update({ switching: false });
           return;
         }
-        peer.addTrack(track, stream);
+        const outbound = peer.addTrack(track, stream);
         await peer.setLocalDescription(await peer.createOffer());
+        await preserveSendDetail(outbound, !width);
+        if (closed) return;
         send({ sdp: peer.localDescription });
         timer = setTimeout(
           () => end("Could not reach the desktop. Check Wi-Fi isolation."),
@@ -286,7 +325,7 @@ export function Phone() {
     conn = useRef();
   const [d, set] = useState({}),
     [rear, toggle] = useState(false),
-    [width, quality] = useState(1280);
+    [width, quality] = useState(0);
   useEffect(() => {
     if (!/^[\w-]{32}$/.test(location.hash.slice(1))) {
       set({ error: "Scan a new code from Phone camera on your computer." });
@@ -330,7 +369,7 @@ export function Phone() {
             {d.paused
               ? "Paused by desktop"
               : d.live
-                ? "Live · Video only"
+                ? `Live · Video only${d.capture ? ` · Camera ${d.capture}` : ""}`
                 : d.busy
                   ? "Connecting…"
                   : d.approved
@@ -361,6 +400,7 @@ export function Phone() {
                   value={width}
                   onChange={(e) => quality(Number(e.target.value))}
                 >
+                  <option value="0">Highest available · Camera detail</option>
                   <option value="854">480p · Save data</option>
                   <option value="1280">720p · Balanced</option>
                   <option value="1920">1080p · High detail</option>
