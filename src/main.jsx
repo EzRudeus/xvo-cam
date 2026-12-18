@@ -1,0 +1,345 @@
+import React, { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Camera,
+  Smartphone,
+  ShieldCheck,
+  MonitorUp,
+  FlipHorizontal2,
+  Maximize,
+  Pause,
+  Play,
+  Square,
+  RotateCw,
+  Expand,
+  ArrowUpRight,
+  Radio,
+  ScanLine,
+  Video,
+  PictureInPicture2,
+  X,
+} from "lucide-react";
+import { Pair, Phone } from "./phone.jsx";
+import "@fontsource/space-grotesk/400.css";
+import "@fontsource/space-grotesk/600.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "./style.css";
+
+function frame(v, turn, mirror, fill) {
+  if (!v) return;
+  const sideways = turn % 180 !== 0;
+  const { clientWidth: w, clientHeight: h } = v.parentNode;
+  Object.assign(v.style, {
+    position: "absolute",
+    top: "50%",
+    left: "50%",
+    width: (sideways ? h : w) + "px",
+    height: (sideways ? w : h) + "px",
+    objectFit: fill ? "cover" : "contain",
+    transform:
+      "translate(-50%,-50%) scaleX(" +
+      (mirror ? -1 : 1) +
+      ") rotate(" +
+      turn +
+      "deg)",
+  });
+}
+function Studio() {
+  const [pair, setPair] = useState(false),
+    [live, setLive] = useState(false),
+    [paused, pause] = useState(false),
+    [turn, rotate] = useState(0),
+    [mirror, flip] = useState(false),
+    [fill, crop] = useState(false),
+    [stats, info] = useState("Waiting for video"),
+    [error, warn] = useState(""),
+    [output, show] = useState(false);
+  const cam = useRef(),
+    session = useRef(),
+    pop = useRef(),
+    guide = useRef();
+  function stop(msg = "") {
+    session.current?.close();
+    session.current = null;
+    pop.current?.close();
+    pop.current = null;
+    if (cam.current) cam.current.srcObject = null;
+    setLive(false);
+    pause(false);
+    show(false);
+    warn(msg);
+    info("Waiting for video");
+  }
+  useEffect(() => {
+    const leave = () => stop();
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      leave();
+    };
+  }, []);
+  useEffect(() => {
+    const v = cam.current,
+      win = pop.current;
+    const layout = () => {
+      frame(v, turn, mirror, fill);
+      if (win && !win.closed)
+        frame(win.document.querySelector("video"), turn, mirror, fill);
+    };
+    const o = new ResizeObserver(layout);
+    o.observe(v.parentNode);
+    win?.addEventListener("resize", layout);
+    layout();
+    return () => {
+      o.disconnect();
+      win?.removeEventListener("resize", layout);
+    };
+  }, [turn, mirror, fill, output, live]);
+  useEffect(() => {
+    if (!live) return;
+    const v = cam.current;
+    let count = v.getVideoPlaybackQuality?.().totalVideoFrames,
+      last = performance.now();
+    const id = setInterval(() => {
+      if (pop.current?.closed) {
+        pop.current = null;
+        show(false);
+      }
+      const t = performance.now(),
+        n = v.getVideoPlaybackQuality?.().totalVideoFrames;
+      if (v.videoWidth)
+        info(
+          v.videoWidth +
+            " × " +
+            v.videoHeight +
+            (Number.isFinite(n - count) && !paused
+              ? " · " + Math.round(((n - count) * 1000) / (t - last)) + " fps"
+              : ""),
+        );
+      last = t;
+      count = n;
+    }, 1000);
+    return () => clearInterval(id);
+  }, [live, paused]);
+  function connect(stream, c) {
+    session.current = c;
+    c.lost = (message) => {
+      if (session.current === c) stop(message);
+    };
+    setPair(false);
+    setLive(true);
+    warn("");
+    cam.current.srcObject = stream;
+    cam.current.play().catch(() => {
+      if (session.current === c)
+        stop("Playback blocked. Allow video and pair again.");
+    });
+  }
+  function open() {
+    if (pop.current && !pop.current.closed) {
+      pop.current.focus();
+      return;
+    }
+    const w = window.open("", "_blank", "popup,width=960,height=540");
+    if (!w) {
+      warn("Allow pop-ups for XVO Cam to open the video window.");
+      return;
+    }
+    pop.current = w;
+    w.document.title = "XVO Cam — Live output";
+    w.document.body.style.cssText =
+      "margin:0;background:black;position:relative;width:100vw;height:100vh;overflow:hidden";
+    const v = w.document.createElement("video");
+    v.muted = true;
+    v.autoplay = true;
+    v.playsInline = true;
+    v.srcObject = cam.current.srcObject;
+    w.document.body.append(v);
+    frame(v, turn, mirror, fill);
+    show(true);
+    warn("");
+  }
+  function toggle() {
+    session.current?.pause(!paused);
+    cam.current.srcObject.getVideoTracks().forEach((t) => (t.enabled = paused));
+    pause(!paused);
+  }
+  const pairNow = () => {
+    warn("");
+    setPair(true);
+  };
+  return (
+    <>
+      <header>
+        <div className="wrap">
+          <div className="brand">
+            <img width="32" src="/xvo.svg" alt="" />
+            XVO <span>Cam</span>
+          </div>
+          <span className="secure">
+            <ShieldCheck /> Video only
+          </span>
+          <button onClick={() => guide.current.showModal()}>
+            Sharing guide <ArrowUpRight />
+          </button>
+        </div>
+      </header>
+      <main className="wrap">
+        <div className="intro">
+          <div>
+            <h1>Camera studio</h1>
+            <p>Use your phone as a live camera on this computer.</p>
+          </div>
+          {!live ? (
+            <button className="primary" onClick={pairNow}>
+              <Smartphone />
+              Pair phone
+            </button>
+          ) : (
+            <button className="danger" onClick={() => stop()}>
+              <Square />
+              Disconnect
+            </button>
+          )}
+        </div>
+        {error && <p role="alert">{error}</p>}
+        <div className="layout">
+          <section className="player">
+            <div className={"stage " + (live ? "active" : "")}>
+              <video ref={cam} autoPlay playsInline muted hidden={!live} />
+              {!live && (
+                <>
+                  <div className="tag">
+                    <i /> Standby
+                  </div>
+                  <div className="center">
+                    <div className="lens">
+                      <ScanLine />
+                      <Camera />
+                    </div>
+                    <h2>Connect your phone</h2>
+                    <p>Scan a QR code to start your preview.</p>
+                    <button onClick={pairNow}>
+                      <Smartphone />
+                      Show QR code
+                    </button>
+                  </div>
+                </>
+              )}
+              {paused && <div className="paused">Video paused</div>}
+            </div>
+            <div className="bar">
+              <span className={live && !paused ? "lime" : ""}>
+                <Radio />
+                {live ? (paused ? "Paused" : "Live") : "Offline"}
+              </span>
+              <small>{stats}</small>
+              <button
+                disabled={!live}
+                onClick={toggle}
+                aria-label={paused ? "Play" : "Pause"}
+                title={paused ? "Play" : "Pause"}
+              >
+                {paused ? <Play /> : <Pause />}
+              </button>
+              <button
+                disabled={!live}
+                aria-label="Fullscreen"
+                title="Fullscreen"
+                onClick={() =>
+                  cam.current.parentNode
+                    .requestFullscreen()
+                    .catch(() =>
+                      warn("Use the output window for a larger preview."),
+                    )
+                }
+              >
+                <Maximize />
+              </button>
+            </div>
+          </section>
+          <aside>
+            <section>
+              <h2>
+                <Video />
+                Framing
+              </h2>
+              {[
+                [FlipHorizontal2, "Mirror", mirror, () => flip(!mirror)],
+                [Expand, "Fill frame", fill, () => crop(!fill)],
+              ].map(([Icon, name, on, action]) => (
+                <button
+                  className="row"
+                  key={name}
+                  aria-pressed={on}
+                  onClick={action}
+                >
+                  <Icon />
+                  {name}
+                  <i />
+                </button>
+              ))}
+              <button className="row" onClick={() => rotate((turn + 90) % 360)}>
+                <RotateCw />
+                Rotate <small>{turn}°</small>
+              </button>
+            </section>
+            <section>
+              <h2>
+                <MonitorUp />
+                Share video
+              </h2>
+              <p>
+                Open a clean feed, then select that window in Discord, Meet or
+                OBS.
+              </p>
+              <button disabled={!live} className="primary" onClick={open}>
+                <PictureInPicture2 />
+                {output ? "Focus output" : "Open output"}
+              </button>
+            </section>
+          </aside>
+        </div>
+        <footer>
+          <span> XVO CAM / WEBRTC </span>
+          <span>Camera only · No recording</span>
+        </footer>
+      </main>
+      {pair && <Pair accept={connect} cancel={() => setPair(false)} />}
+      <dialog ref={guide}>
+        <h2>
+          Sharing guide
+          <button aria-label="Close" onClick={() => guide.current.close()}>
+            <X />
+          </button>
+        </h2>
+        <h3>01 · Pair</h3>
+        <p>
+          Keep both devices on the same Wi-Fi. Scan the code, match the digits
+          and approve. Keep your phone screen on and the camera page visible.
+        </p>
+        <h3>02 · Share the window</h3>
+        <p>
+          Click Open output. In Discord or your meeting app, choose screen
+          sharing and select XVO Cam — Live output. Keep that window visible.
+        </p>
+        <h3>03 · Use as a webcam</h3>
+        <p>
+          In OBS Studio, add Window Capture for the output window. Start Virtual
+          Camera, then select OBS Virtual Camera in your app. Use your computer
+          microphone separately.
+        </p>
+        <a
+          href="https://obsproject.com/kb/virtual-camera-guide"
+          target="_blank"
+          rel="noreferrer"
+        >
+          OBS setup guide ↗
+        </a>
+      </dialog>
+    </>
+  );
+}
+createRoot(document.getElementById("root")).render(
+  location.pathname === "/phone" ? <Phone /> : <Studio />,
+);
