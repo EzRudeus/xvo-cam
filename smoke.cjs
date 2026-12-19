@@ -64,16 +64,23 @@ const click = (page, name) =>
       document.querySelector("video").style.transform.includes("90deg"),
     );
     console.log("Clean output and framing passed");
+    await click(p, "Take & send photo");
+    await d.locator(".receivedPhoto img").waitFor();
+    await click(d, "Dismiss");
+    await p.getByLabel("Stream quality").selectOption("-1");
+    await p.waitForFunction(
+      () => document.querySelector("select").value === "-1",
+    );
     await click(p, "Flip camera");
     await p.waitForFunction(
       () =>
         document.querySelector("video").readyState >= 2 &&
-        !document.querySelector("button").disabled,
+        !document.querySelector("select").disabled,
     );
     await click(d, "Pause");
     await p.getByText("Paused by desktop").waitFor();
     await click(d, "Play");
-    await p.getByText(/Live · Video/).waitFor();
+    await p.getByText(/Live · No microphone/).waitFor();
     await click(p, "Stop sharing");
     await d.getByText("Offline").waitFor();
     assert(out.isClosed());

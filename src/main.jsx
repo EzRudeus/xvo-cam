@@ -19,7 +19,7 @@ import {
   PictureInPicture2,
   X,
 } from "lucide-react";
-import { Pair, Phone } from "./phone.jsx";
+import { Pair, Phone, ReceivedPhoto } from "./phone.jsx";
 import "@fontsource/space-grotesk/400.css";
 import "@fontsource/space-grotesk/600.css";
 import "@fontsource/ibm-plex-mono/400.css";
@@ -45,6 +45,7 @@ function frame(v, turn, mirror, fill) {
   });
 }
 function Studio() {
+  const [photo, setPhoto] = useState(null);
   const [pair, setPair] = useState(false),
     [live, setLive] = useState(false),
     [paused, pause] = useState(false),
@@ -123,6 +124,8 @@ function Studio() {
   }, [live, paused]);
   function connect(stream, c) {
     session.current = c;
+    setPhoto(null);
+    c.session.photo = setPhoto;
     c.lost = (message) => {
       if (session.current === c) stop(message);
     };
@@ -177,7 +180,7 @@ function Studio() {
             XVO <span>Cam</span>
           </div>
           <span className="secure">
-            <ShieldCheck /> Video only
+            <ShieldCheck /> No microphone
           </span>
           <button onClick={() => guide.current.showModal()}>
             Sharing guide <ArrowUpRight />
@@ -188,7 +191,7 @@ function Studio() {
         <div className="intro">
           <div>
             <h1>Camera studio</h1>
-            <p>Use your phone as a live camera on this computer.</p>
+            <p>Stream your phone camera to this device.</p>
           </div>
           {!live ? (
             <button className="primary" onClick={pairNow}>
@@ -300,6 +303,7 @@ function Studio() {
             </section>
           </aside>
         </div>
+        <ReceivedPhoto blob={photo} clear={() => setPhoto(null)} />
         <footer>
           <span> XVO CAM / WEBRTC </span>
           <span>Camera only · No recording</span>

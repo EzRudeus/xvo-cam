@@ -444,3 +444,41 @@ summary {
     font-size: 18px;
   }
 }
+
+.receivedPhoto {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 16px;
+  margin: 16px 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel, #13161a);
+}
+.receivedPhoto img {
+  width: 96px;
+  height: 70px;
+  object-fit: contain;
+  background: #080808;
+  border-radius: 6px;
+}
+.receivedPhoto a {
+  margin-left: auto;
+  color: var(--lime);
+}
+.phoneView select {
+  width: 100%;
+  min-width: 0;
+  background: #161a1e;
+  color: white;
+  padding: 10px;
+  border: 1px solid #333;
+  border-radius: 10px;
+}
+.phoneView .actions {
+  grid-template-columns: minmax(0, 1fr);
+}
+.phoneView small {
+  line-height: 1.7;
+}

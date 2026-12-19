@@ -1,3 +1,12 @@
+import { requestMode } from "./quality.js";
+import {
+  capture,
+  tune,
+  monitor,
+  listenPhotos,
+  sendPhoto,
+  describe,
+} from "./quality.js";
 import { hostedSignal } from "./hosted.js";
 const hosted =
   location.protocol === "https:" &&
@@ -21,13 +30,21 @@ function link(sender, update, receive, fail, usb = false) {
   const peer = new RTCPeerConnection({
     iceServers: hosted ? [{ urls: "stun:stun.cloudflare.com:3478" }] : [],
   });
-  let paused = false,
+  const photos = sender ? peer.createDataChannel("photo") : null;
+  const session = { photo: null };
+  if (!sender) listenPhotos(peer, (blob) => session.photo?.(blob));
+  const unwatch = sender
+    ? monitor(peer, () => local?.getVideoTracks()[0], update)
+    : () => {};
+  let mode = 0,
+    paused = false,
     local,
     closed = false,
     timer;
   function close() {
     if (closed) return;
     closed = true;
+    unwatch();
     clearTimeout(timer);
     local?.getTracks().forEach((t) => t.stop());
     peer.close();
@@ -88,6 +105,7 @@ function link(sender, update, receive, fail, usb = false) {
         else if (sender && m.approved) update({ approved: true });
         else if (m.sdp && m.sdp.type === (sender ? "answer" : "offer")) {
           await peer.setRemoteDescription(m.sdp);
+          if (sender) await tune(peer.getSenders()[0], mode);
           if (!sender) {
             await peer.setLocalDescription(await peer.createAnswer());
             send({ sdp: peer.localDescription });
@@ -105,6 +123,10 @@ function link(sender, update, receive, fail, usb = false) {
   };
   return {
     close,
+    session,
+    snap(v) {
+      return sendPhoto(photos, local.getVideoTracks()[0], v, update);
+    },
     switchMode(next) {
       if (ws.readyState !== 1) {
         close();
@@ -125,22 +147,35 @@ function link(sender, update, receive, fail, usb = false) {
       );
     },
     pause: (pause) => send({ pause }),
-    async share(facingMode, width = 1280) {
+    async change(next) {
+      const track = local?.getVideoTracks()[0];
+      if (!track || paused || closed) return false;
+      update({ switching: true, note: "Changing quality…" });
+      try {
+        await track.applyConstraints(
+          requestMode(next, track.getCapabilities?.() || {}),
+        );
+        mode = next;
+        await tune(peer.getSenders()[0], mode);
+        update({ note: "", switching: false });
+        return true;
+      } catch {
+        update({
+          switching: false,
+          note: "Mode unavailable. Kept the previous quality.",
+        });
+        return false;
+      }
+    },
+    async share(facingMode, width = 0) {
       try {
         if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
           return end(
             "Camera requires trusted HTTPS or forwarded localhost. Try Android USB on the desktop.",
           );
         local?.getTracks().forEach((t) => t.stop());
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: facingMode },
-            width: { ideal: width },
-            height: { ideal: Math.round((width * 9) / 16) },
-            frameRate: { ideal: 30, max: 30 },
-          },
-          audio: false,
-        });
+        mode = width;
+        const stream = await capture(facingMode, width);
         if (closed) {
           stream.getTracks().forEach((t) => t.stop());
           return;
@@ -153,6 +188,7 @@ function link(sender, update, receive, fail, usb = false) {
         track.enabled = !paused;
         if (sender) {
           await sender.replaceTrack(track);
+          await tune(sender, mode);
           update({ switching: false });
           return;
         }
@@ -286,10 +322,10 @@ export function Phone() {
     conn = useRef();
   const [d, set] = useState({}),
     [rear, toggle] = useState(false),
-    [width, quality] = useState(1280);
+    [width, quality] = useState(0);
   useEffect(() => {
     if (!/^[\w-]{32}$/.test(location.hash.slice(1))) {
-      set({ error: "Scan a new code from Phone camera on your computer." });
+      set({ error: "Scan a new code from Phone camera on the other device." });
       return;
     }
     const c = link(
@@ -330,21 +366,37 @@ export function Phone() {
             {d.paused
               ? "Paused by desktop"
               : d.live
-                ? "Live · Video only"
+                ? "Live · No microphone"
                 : d.busy
                   ? "Connecting…"
                   : d.approved
-                    ? "Share video with your paired computer for live sharing. The computer can share this video with other apps. Keep this page visible. No microphone or GPS."
+                    ? "Share video with your paired device. Photos are sent only when you tap the photo button. Keep this page visible. No microphone or GPS."
                     : d.code
-                      ? "Match this number on your computer and approve the phone."
+                      ? "Match this number on the other device and approve the phone."
                       : "Connecting to desktop…"}
           </p>
           {d.code && !d.busy && <strong>{d.code}</strong>}
           <video ref={video} hidden={!d.busy} playsInline autoPlay muted />
           <div className="actions">
             {d.live && (
+              <>
+                <small>
+                  Camera · {d.capture || "Measuring…"}
+                  <br />
+                  Sending · {d.paused ? "Paused" : d.sent || "Measuring…"}
+                </small>
+                <button
+                  disabled={d.paused || d.switching || d.taking}
+                  onClick={() => conn.current.snap(video.current)}
+                >
+                  Take &amp; send photo
+                </button>
+                {d.note && <small role="status">{d.note}</small>}
+              </>
+            )}
+            {d.live && (
               <button
-                disabled={d.switching || d.paused}
+                disabled={d.switching || d.paused || d.taking}
                 onClick={() => {
                   set({ ...d, switching: true });
                   toggle(!rear);
@@ -354,17 +406,27 @@ export function Phone() {
                 Flip camera
               </button>
             )}
+            {d.approved && (!d.busy || d.live) && (
+              <select
+                aria-label="Stream quality"
+                disabled={d.taking || d.switching || d.paused}
+                value={width}
+                onChange={async (e) => {
+                  const next = Number(e.target.value);
+                  if (!d.live || (await conn.current.change(next)))
+                    quality(next);
+                }}
+              >
+                <option value="0">Max · Native detail</option>
+                <option value="-1">Motion · Prioritize FPS</option>
+                <option value="3840">4K · High bandwidth</option>
+                <option value="1920">1080p · High detail</option>
+                <option value="1280">720p · Balanced</option>
+                <option value="854">480p · Save data</option>
+              </select>
+            )}
             {d.approved && !d.busy && (
               <>
-                <select
-                  aria-label="Stream quality"
-                  value={width}
-                  onChange={(e) => quality(Number(e.target.value))}
-                >
-                  <option value="854">480p · Save data</option>
-                  <option value="1280">720p · Balanced</option>
-                  <option value="1920">1080p · High detail</option>
-                </select>
                 <button onClick={() => toggle(!rear)}>
                   {rear ? "Rear" : "Front"} camera · Switch
                 </button>
@@ -391,5 +453,43 @@ export function Phone() {
         </>
       )}
     </main>
+  );
+}
+
+export function ReceivedPhoto({ blob, clear }) {
+  const [url, setUrl] = useState(""),
+    [label, setLabel] = useState("");
+  useEffect(() => {
+    if (!blob) return;
+    const next = URL.createObjectURL(blob);
+    setUrl(next);
+    setLabel("");
+    return () => URL.revokeObjectURL(next);
+  }, [blob]);
+  if (!blob || !url) return null;
+  return (
+    <section className="receivedPhoto">
+      <img
+        alt="Latest phone photo"
+        src={url}
+        onLoad={(e) =>
+          setLabel(describe(e.target.naturalWidth, e.target.naturalHeight))
+        }
+      />
+      <div>
+        Latest photo
+        <br />
+        <small>{label}</small>
+      </div>
+      <a
+        download={
+          "XVO-" + Date.now() + (blob.type === "image/png" ? ".png" : ".jpg")
+        }
+        href={url}
+      >
+        Save photo
+      </a>
+      <button onClick={clear}>Dismiss</button>
+    </section>
   );
 }

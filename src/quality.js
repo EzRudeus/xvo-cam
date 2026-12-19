@@ -1,0 +1,203 @@
+// Quality targets are requests. Always report the negotiated dimensions separately.
+export function requestMode(width, cap = {}) {
+  if (width === -1)
+    return {
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
+      frameRate: { ideal: cap.frameRate?.max || 120 },
+    };
+  const max = width === 0;
+  const w = max ? cap.width?.max || 3840 : width;
+  const h = max ? cap.height?.max || 2160 : Math.round((width * 9) / 16);
+  const fps = max ? cap.frameRate?.max || 60 : width < 1280 ? 30 : 60;
+  return {
+    width: { ideal: w },
+    height: { ideal: h },
+    frameRate: { ideal: fps },
+    ...(max ? { resizeMode: { ideal: "none" } } : {}),
+  };
+}
+export async function capture(facingMode, width) {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: { facingMode: { ideal: facingMode }, ...requestMode(width) },
+  });
+  const track = stream.getVideoTracks()[0];
+  if (width <= 0 && track.getCapabilities) {
+    try {
+      const caps = track.getCapabilities();
+      await track.applyConstraints({
+        ...requestMode(width, caps),
+        facingMode: { ideal: facingMode },
+      });
+    } catch {
+      /* Keep the working mode on devices with incompatible maxima. */
+    }
+  }
+  return stream;
+}
+export async function tune(sender, mode) {
+  if (!sender?.track) return;
+  try {
+    const params = sender.getParameters();
+    if (!params.encodings?.length) return;
+    params.degradationPreference =
+      mode === -1 ? "maintain-framerate" : "maintain-resolution";
+    for (const layer of params.encodings) layer.scaleResolutionDownBy = 1;
+    await sender.setParameters(params);
+  } catch {
+    /* Browsers can choose their own adaptation policy. */
+  }
+}
+export function describe(w, h, fps) {
+  if (!w || !h) return "";
+  return (
+    w +
+    " × " +
+    h +
+    " · " +
+    ((w * h) / 1e6).toFixed(1) +
+    " MP" +
+    (fps != null ? " · " + Math.round(fps) + " fps" : "")
+  );
+}
+export function monitor(peer, track, update) {
+  let prev;
+  const timer = setInterval(async () => {
+    try {
+      const stats = await peer.getStats();
+      const s = track()?.getSettings();
+      for (const r of stats.values()) {
+        if (r.type !== "outbound-rtp" || !r.frameWidth) continue;
+        const fps =
+          r.framesPerSecond ??
+          (prev && r.timestamp > prev.timestamp
+            ? ((r.framesEncoded - prev.framesEncoded) * 1000) /
+              (r.timestamp - prev.timestamp)
+            : null);
+        prev = r;
+        update({
+          capture: describe(s?.width, s?.height, s?.frameRate),
+          sent: describe(r.frameWidth, r.frameHeight, fps),
+        });
+      }
+    } catch {
+      /* Stats can disappear while switching cameras. */
+    }
+  }, 1000);
+  return () => clearInterval(timer);
+}
+const limit = 64 * 1024 * 1024;
+export function listenPhotos(peer, receive) {
+  peer.ondatachannel = ({ channel: c }) => {
+    if (c.label !== "photo") {
+      c.close();
+      return;
+    }
+    c.binaryType = "arraybuffer";
+    let parts = [],
+      remaining = 0,
+      type = "";
+    c.onmessage = ({ data }) => {
+      if (typeof data === "string") {
+        parts = [];
+        remaining = 0;
+        try {
+          const h = JSON.parse(data);
+          if (
+            !["image/jpeg", "image/png"].includes(h.type) ||
+            !Number.isSafeInteger(h.size) ||
+            h.size < 1 ||
+            h.size > limit
+          )
+            return;
+          type = h.type;
+          remaining = h.size;
+        } catch {}
+      } else if (
+        remaining &&
+        data.byteLength > 0 &&
+        data.byteLength <= remaining
+      ) {
+        parts.push(data);
+        remaining -= data.byteLength;
+        if (!remaining) {
+          receive(new Blob(parts, { type }));
+          parts = [];
+          c.send("received");
+        }
+      }
+    };
+  };
+}
+async function take(track, v) {
+  if (window.ImageCapture) {
+    try {
+      const camera = new ImageCapture(track);
+      const cap = await camera.getPhotoCapabilities().catch(() => null);
+      const opts =
+        cap?.imageWidth?.max && cap?.imageHeight?.max
+          ? { imageWidth: cap.imageWidth.max, imageHeight: cap.imageHeight.max }
+          : {};
+      const image = await camera
+        .takePhoto(opts)
+        .catch(() => camera.takePhoto());
+      if (["image/jpeg", "image/png"].includes(image.type))
+        return { image, mode: "Photo" };
+    } catch {}
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = v.videoWidth;
+  canvas.height = v.videoHeight;
+  canvas.getContext("2d").drawImage(v, 0, 0);
+  return {
+    image: await new Promise((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.98),
+    ),
+    mode: "Video frame",
+  };
+}
+export async function sendPhoto(c, track, v, update) {
+  update({ taking: true, note: "Capturing…" });
+  try {
+    const { image, mode } = await take(track, v);
+    if (!image || image.size > limit)
+      throw Error("Photo unavailable or larger than 64 MB.");
+    if (
+      !track.enabled ||
+      track.readyState !== "live" ||
+      c.readyState !== "open"
+    )
+      throw Error("Camera connection unavailable.");
+    const temp = URL.createObjectURL(image);
+    const photo = new Image();
+    try {
+      photo.src = temp;
+      await photo.decode();
+    } finally {
+      URL.revokeObjectURL(temp);
+    }
+    const label =
+      mode + " · " + describe(photo.naturalWidth, photo.naturalHeight);
+    update({ note: "Sending " + label });
+    const bytes = await image.arrayBuffer();
+    const until = Date.now() + 45000;
+    c.send(JSON.stringify({ type: image.type, size: image.size }));
+    for (let i = 0; i < bytes.byteLength; i += 16384) {
+      while (
+        c.bufferedAmount > 262144 &&
+        c.readyState === "open" &&
+        Date.now() < until
+      )
+        await new Promise((r) => setTimeout(r, 30));
+      if (Date.now() >= until || !track.enabled || track.readyState !== "live")
+        throw Error("Photo transfer interrupted.");
+      c.send(bytes.slice(i, i + 16384));
+    }
+    update({ note: label + " · Sent" });
+  } catch (e) {
+    update({ note: e.message || "Photo transfer failed." });
+  } finally {
+    update({ taking: false });
+  }
+}
