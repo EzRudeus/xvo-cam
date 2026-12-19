@@ -49,6 +49,11 @@ const click = (page, name) =>
         .evaluate((v) => v.srcObject.getAudioTracks().length),
       0,
     );
+    await d
+      .locator(".metrics")
+      .getByText(/Sent .*Decoded .*Est. video delay/)
+      .waitFor();
+    console.log(await d.locator(".metrics").innerText());
     const [out] = await Promise.all([
       d.waitForEvent("popup"),
       click(d, "Open output"),

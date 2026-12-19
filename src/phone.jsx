@@ -34,7 +34,15 @@ function link(sender, update, receive, fail, usb = false) {
   const session = { photo: null };
   if (!sender) listenPhotos(peer, (blob) => session.photo?.(blob));
   const unwatch = sender
-    ? monitor(peer, () => local?.getVideoTracks()[0], update)
+    ? monitor(
+        peer,
+        () => local?.getVideoTracks()[0],
+        update,
+        (fps) => {
+          if (!paused && !closed && peer.connectionState === "connected")
+            send({ fps });
+        },
+      )
     : () => {};
   let mode = 0,
     paused = false,
@@ -77,7 +85,7 @@ function link(sender, update, receive, fail, usb = false) {
   peer.ontrack = (e) => {
     if ("jitterBufferTarget" in e.receiver) {
       try {
-        e.receiver.jitterBufferTarget = 40;
+        e.receiver.jitterBufferTarget = 20;
       } catch {}
     }
     if (!sender && e.track.kind === "video" && !closed)
@@ -96,6 +104,10 @@ function link(sender, update, receive, fail, usb = false) {
         if (closed) return;
         const m = JSON.parse(e.data);
         if (m.error) return end(m.error);
+        if (!sender && Number.isInteger(m.fps) && m.fps >= 0 && m.fps <= 500) {
+          session.rate?.("Sent " + m.fps + " fps ·");
+          return;
+        }
         if (m.url && !sender) {
           const q = qr(0, "M");
           q.addData(m.url);
@@ -123,6 +135,7 @@ function link(sender, update, receive, fail, usb = false) {
   };
   return {
     close,
+    stats: () => peer.getStats(),
     session,
     snap(v) {
       return sendPhoto(photos, local.getVideoTracks()[0], v, update);
@@ -322,7 +335,7 @@ export function Phone() {
     conn = useRef();
   const [d, set] = useState({}),
     [rear, toggle] = useState(false),
-    [width, quality] = useState(0);
+    [width, quality] = useState(-2);
   useEffect(() => {
     if (!/^[\w-]{32}$/.test(location.hash.slice(1))) {
       set({ error: "Scan a new code from Phone camera on the other device." });
@@ -417,6 +430,7 @@ export function Phone() {
                     quality(next);
                 }}
               >
+                <option value="-2">Smooth · 720p at 30 fps</option>
                 <option value="0">Max · Native detail</option>
                 <option value="-1">Motion · Prioritize FPS</option>
                 <option value="3840">4K · High bandwidth</option>

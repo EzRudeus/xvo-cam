@@ -1,3 +1,4 @@
+import { observeStream } from "./performance.js";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -45,6 +46,8 @@ function frame(v, turn, mirror, fill) {
   });
 }
 function Studio() {
+  const [metrics, setMetrics] = useState("");
+  const [remote, setRemote] = useState("");
   const [photo, setPhoto] = useState(null);
   const [pair, setPair] = useState(false),
     [live, setLive] = useState(false),
@@ -66,6 +69,8 @@ function Studio() {
     pop.current = null;
     if (cam.current) cam.current.srcObject = null;
     setLive(false);
+    setRemote("");
+    setMetrics("");
     pause(false);
     show(false);
     warn(msg);
@@ -99,7 +104,16 @@ function Studio() {
   useEffect(() => {
     if (!live) return;
     const v = cam.current;
-    let count = v.getVideoPlaybackQuality?.().totalVideoFrames,
+    const unwatch = paused
+      ? () => {}
+      : observeStream(v, session.current, setMetrics);
+    const shown = () => {
+      const q = v.getVideoPlaybackQuality?.();
+      return q
+        ? q.totalVideoFrames - q.droppedVideoFrames
+        : v.webkitDecodedFrameCount;
+    };
+    let count = shown(),
       last = performance.now();
     const id = setInterval(() => {
       if (pop.current?.closed) {
@@ -107,7 +121,7 @@ function Studio() {
         show(false);
       }
       const t = performance.now(),
-        n = v.getVideoPlaybackQuality?.().totalVideoFrames;
+        n = shown();
       if (v.videoWidth)
         info(
           v.videoWidth +
@@ -120,10 +134,14 @@ function Studio() {
       last = t;
       count = n;
     }, 1000);
-    return () => clearInterval(id);
+    return () => {
+      clearInterval(id);
+      unwatch();
+    };
   }, [live, paused]);
   function connect(stream, c) {
     session.current = c;
+    c.session.rate = setRemote;
     setPhoto(null);
     c.session.photo = setPhoto;
     c.lost = (message) => {
@@ -260,6 +278,16 @@ function Studio() {
                 <Maximize />
               </button>
             </div>
+            {live && !paused && (
+              <div
+                className="metrics"
+                title="Delay estimates use browser capture and display timestamps. Network round-trip time excludes video processing."
+              >
+                <small>
+                  {remote} {metrics || "Measuring stream…"}
+                </small>
+              </div>
+            )}
           </section>
           <aside>
             <section>

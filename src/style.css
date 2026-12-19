@@ -482,3 +482,13 @@ summary {
 .phoneView small {
   line-height: 1.7;
 }
+
+.metrics {
+  padding: 0 16px 14px;
+  margin-top: -8px;
+  line-height: 1.6;
+}
+.metrics small {
+  white-space: normal;
+  font-size: 11px;
+}

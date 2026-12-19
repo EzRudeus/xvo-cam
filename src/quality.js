@@ -1,5 +1,11 @@
 // Quality targets are requests. Always report the negotiated dimensions separately.
 export function requestMode(width, cap = {}) {
+  if (width === -2)
+    return {
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
+      frameRate: { ideal: 30, max: 30 },
+    };
   if (width === -1)
     return {
       width: { ideal: 1280 },
@@ -39,10 +45,13 @@ export async function capture(facingMode, width) {
 export async function tune(sender, mode) {
   if (!sender?.track) return;
   try {
+    sender.track.contentHint = mode < 0 ? "motion" : "";
+  } catch {}
+  try {
     const params = sender.getParameters();
     if (!params.encodings?.length) return;
     params.degradationPreference =
-      mode === -1 ? "maintain-framerate" : "maintain-resolution";
+      mode < 0 ? "maintain-framerate" : "maintain-resolution";
     for (const layer of params.encodings) layer.scaleResolutionDownBy = 1;
     await sender.setParameters(params);
   } catch {
@@ -61,7 +70,7 @@ export function describe(w, h, fps) {
     (fps != null ? " · " + Math.round(fps) + " fps" : "")
   );
 }
-export function monitor(peer, track, update) {
+export function monitor(peer, track, update, report) {
   let prev;
   const timer = setInterval(async () => {
     try {
@@ -76,6 +85,7 @@ export function monitor(peer, track, update) {
               (r.timestamp - prev.timestamp)
             : null);
         prev = r;
+        if (Number.isFinite(fps)) report(Math.round(fps));
         update({
           capture: describe(s?.width, s?.height, s?.frameRate),
           sent: describe(r.frameWidth, r.frameHeight, fps),
