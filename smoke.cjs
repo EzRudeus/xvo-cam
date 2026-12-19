@@ -19,8 +19,9 @@ const click = (page, name) =>
     const errors = [];
     for (const page of [d, p])
       page.on("pageerror", (e) => errors.push(e.message));
-    await d.goto("https://xvo-cam.vercel.app/");
-    await click(d, "Pair phone");
+    const app = process.env.STUDIO === "xvo" ? "xvo" : "xvo-cam";
+    await d.goto("https://" + app + ".vercel.app/");
+    await click(d, app === "xvo" ? "Phone camera" : "Pair phone");
     const img = require("pngjs").PNG.sync.read(
       await d.locator("dialog img").screenshot(),
     );
@@ -38,7 +39,7 @@ const click = (page, name) =>
     );
     console.log("QR and code match");
     await click(d, "Approve phone");
-    await p.getByLabel("Stream quality").selectOption("854");
+    assert.equal(await p.getByLabel("Stream quality").inputValue(), "1920");
     await click(p, "Share camera");
     await d.waitForFunction(
       () => document.querySelector("video").videoWidth > 0,
@@ -50,10 +51,44 @@ const click = (page, name) =>
       0,
     );
     await d
-      .locator(".metrics")
+      .locator(app === "xvo" ? ".player" : ".metrics")
       .getByText(/Sent .*Decoded .*Est. video delay/)
       .waitFor();
-    console.log(await d.locator(".metrics").innerText());
+    console.log(
+      await d.locator(app === "xvo" ? ".player" : ".metrics").innerText(),
+    );
+    console.log(
+      await d.locator("video").evaluate((v) => [v.videoWidth, v.videoHeight]),
+    );
+    const orient = async (portrait) => {
+      await p.evaluate((value) => {
+        Object.defineProperty(screen.orientation, "type", {
+          configurable: true,
+          value: value ? "portrait-primary" : "landscape-primary",
+        });
+        Object.defineProperty(screen.orientation, "angle", {
+          configurable: true,
+          value: value ? 0 : 90,
+        });
+        screen.orientation.dispatchEvent(new Event("change"));
+      }, portrait);
+      await d.waitForFunction(
+        (side) =>
+          document
+            .querySelector("video")
+            .style.transform.includes(side ? "rotate(90deg)" : "rotate(0deg)"),
+        portrait,
+      );
+    };
+    await orient(true);
+    await orient(false);
+    console.log("Orientation changes passed");
+    if (app === "xvo") {
+      await d.locator(".scanReadout").waitFor();
+      await click(p, "Stop sharing");
+      assert.deepEqual(errors, []);
+      return;
+    }
     const [out] = await Promise.all([
       d.waitForEvent("popup"),
       click(d, "Open output"),

@@ -492,3 +492,49 @@ summary {
   white-space: normal;
   font-size: 11px;
 }
+
+.light {
+  font-size: 13px;
+  color: var(--muted);
+  display: grid;
+  gap: 6px;
+}
+.light div {
+  display: flex;
+  gap: 6px;
+}
+.light button {
+  flex: 1;
+  padding: 6px;
+  min-height: 38px;
+  font-size: 13px;
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .phoneView {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 20px;
+    width: 96%;
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 12px;
+  }
+  .phoneView video {
+    grid-column: 1;
+    grid-row: 3;
+    max-height: 65dvh;
+  }
+  .phoneView .actions {
+    grid-column: 2;
+    grid-row: 1/5;
+    align-content: center;
+    gap: 6px;
+  }
+  .phoneView .actions button,
+  .phoneView .actions select {
+    min-height: 36px;
+  }
+  .phoneView p {
+    margin: 0;
+  }
+}

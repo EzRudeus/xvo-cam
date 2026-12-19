@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { rotationFor, nextScale, setColor } from "./src/camera.js";
+import { requestMode } from "./src/quality.js";
+test("1080p defaults to a 30 fps target", () => {
+  const mode = requestMode(1920);
+  assert.equal(mode.height.ideal, 1080);
+  assert.equal(mode.frameRate.max, 30);
+});
+test("portrait and landscape streams already rotated by the browser stay unchanged", () => {
+  assert.equal(rotationFor(1080, 1920, { portrait: true, angle: 0 }), 0);
+  assert.equal(rotationFor(1920, 1080, { portrait: false, angle: 90 }), 0);
+  assert.equal(rotationFor(1080, 1920, { portrait: false, angle: 90 }), 90);
+  assert.equal(rotationFor(1080, 1920, { portrait: false, angle: 270 }), 270);
+  assert.equal(rotationFor(1920, 1080, null), 0);
+});
+test("encoder drops scale only after sustained slowness then recovers cautiously", () => {
+  let s = { scale: 1, low: 0, high: 0 };
+  const tick = (fps) => (s = nextScale({ ...s, fps, width: 1920, target: 30 }));
+  for (let i = 0; i < 3; i++) tick(12);
+  assert.equal(s.scale, 1);
+  tick(10);
+  assert.equal(s.scale, 1.5);
+  for (let i = 0; i < 20; i++) tick(30);
+  assert.equal(s.scale, 1);
+});
+test("exposure compensation is clamped and unsupported devices keep their native settings", async () => {
+  assert.equal(await setColor({ getSettings: () => ({}) }), null);
+  let config;
+  const range = await setColor(
+    {
+      getSettings: () => ({ exposureCompensation: -1 }),
+      getConstraints: () => ({}),
+      getCapabilities: () => ({
+        exposureCompensation: { min: -1, max: 1 },
+        whiteBalanceMode: ["continuous"],
+      }),
+      applyConstraints: (c) => (config = c),
+    },
+    -5,
+  );
+  assert.equal(range.value, -1);
+  assert.deepEqual(config.advanced, [
+    { whiteBalanceMode: "continuous" },
+    { exposureCompensation: -1 },
+  ]);
+});

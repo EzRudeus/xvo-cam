@@ -1,3 +1,4 @@
+import { trackRotation } from "./camera.js";
 import { observeStream } from "./performance.js";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -46,6 +47,7 @@ function frame(v, turn, mirror, fill) {
   });
 }
 function Studio() {
+  const [autoTurn, autoRotate] = useState(0);
   const [metrics, setMetrics] = useState("");
   const [remote, setRemote] = useState("");
   const [photo, setPhoto] = useState(null);
@@ -62,7 +64,13 @@ function Studio() {
     session = useRef(),
     pop = useRef(),
     guide = useRef();
+  useEffect(() => {
+    if (live && session.current)
+      return trackRotation(cam.current, session.current.session, autoRotate);
+  }, [live]);
   function stop(msg = "") {
+    autoRotate(0);
+    rotate(0);
     session.current?.close();
     session.current = null;
     pop.current?.close();
@@ -88,9 +96,14 @@ function Studio() {
     const v = cam.current,
       win = pop.current;
     const layout = () => {
-      frame(v, turn, mirror, fill);
+      frame(v, (turn + autoTurn) % 360, mirror, fill);
       if (win && !win.closed)
-        frame(win.document.querySelector("video"), turn, mirror, fill);
+        frame(
+          win.document.querySelector("video"),
+          (turn + autoTurn) % 360,
+          mirror,
+          fill,
+        );
     };
     const o = new ResizeObserver(layout);
     o.observe(v.parentNode);
@@ -100,7 +113,7 @@ function Studio() {
       o.disconnect();
       win?.removeEventListener("resize", layout);
     };
-  }, [turn, mirror, fill, output, live]);
+  }, [turn, autoTurn, mirror, fill, output, live]);
   useEffect(() => {
     if (!live) return;
     const v = cam.current;
@@ -176,7 +189,7 @@ function Studio() {
     v.playsInline = true;
     v.srcObject = cam.current.srcObject;
     w.document.body.append(v);
-    frame(v, turn, mirror, fill);
+    frame(v, (turn + autoTurn) % 360, mirror, fill);
     show(true);
     warn("");
   }

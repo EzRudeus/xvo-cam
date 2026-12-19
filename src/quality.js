@@ -12,6 +12,12 @@ export function requestMode(width, cap = {}) {
       height: { ideal: 720 },
       frameRate: { ideal: cap.frameRate?.max || 120 },
     };
+  if (width === 1920)
+    return {
+      width: { ideal: 1920 },
+      height: { ideal: 1080 },
+      frameRate: { ideal: 30, max: 30 },
+    };
   const max = width === 0;
   const w = max ? cap.width?.max || 3840 : width;
   const h = max ? cap.height?.max || 2160 : Math.round((width * 9) / 16);
@@ -45,13 +51,12 @@ export async function capture(facingMode, width) {
 export async function tune(sender, mode) {
   if (!sender?.track) return;
   try {
-    sender.track.contentHint = mode < 0 ? "motion" : "";
+    sender.track.contentHint = "motion";
   } catch {}
   try {
     const params = sender.getParameters();
     if (!params.encodings?.length) return;
-    params.degradationPreference =
-      mode < 0 ? "maintain-framerate" : "maintain-resolution";
+    params.degradationPreference = "maintain-framerate";
     for (const layer of params.encodings) layer.scaleResolutionDownBy = 1;
     await sender.setParameters(params);
   } catch {

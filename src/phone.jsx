@@ -1,3 +1,4 @@
+import { watchOrientation, adaptive, setColor } from "./camera.js";
 import { requestMode } from "./quality.js";
 import {
   capture,
@@ -32,6 +33,9 @@ function link(sender, update, receive, fail, usb = false) {
   });
   const photos = sender ? peer.createDataChannel("photo") : null;
   const session = { photo: null };
+  let unrotate;
+  const adapt = adaptive(peer);
+  let ev;
   if (!sender) listenPhotos(peer, (blob) => session.photo?.(blob));
   const unwatch = sender
     ? monitor(
@@ -39,8 +43,10 @@ function link(sender, update, receive, fail, usb = false) {
         () => local?.getVideoTracks()[0],
         update,
         (fps) => {
-          if (!paused && !closed && peer.connectionState === "connected")
+          if (!paused && !closed && peer.connectionState === "connected") {
             send({ fps });
+            adapt.check(fps);
+          }
         },
       )
     : () => {};
@@ -53,6 +59,7 @@ function link(sender, update, receive, fail, usb = false) {
     if (closed) return;
     closed = true;
     unwatch();
+    unrotate?.();
     clearTimeout(timer);
     local?.getTracks().forEach((t) => t.stop());
     peer.close();
@@ -79,6 +86,7 @@ function link(sender, update, receive, fail, usb = false) {
     }
     if (peer.connectionState === "connected") {
       clearTimeout(timer);
+      if (sender && !unrotate) unrotate = watchOrientation(send);
       update({ live: true });
     }
   };
@@ -103,6 +111,11 @@ function link(sender, update, receive, fail, usb = false) {
       .then(async () => {
         if (closed) return;
         const m = JSON.parse(e.data);
+        if (!sender && m.orientation) {
+          session.orientation = m.orientation;
+          session.onOrientation?.();
+          return;
+        }
         if (m.error) return end(m.error);
         if (!sender && Number.isInteger(m.fps) && m.fps >= 0 && m.fps <= 500) {
           session.rate?.("Sent " + m.fps + " fps ·");
@@ -160,6 +173,18 @@ function link(sender, update, receive, fail, usb = false) {
       );
     },
     pause: (pause) => send({ pause }),
+    async exposure(value) {
+      const track = local?.getVideoTracks()[0];
+      if (!track || closed) return;
+      update({ adjusting: true });
+      try {
+        const range = await setColor(track, value);
+        ev = range?.value;
+        update({ range });
+      } finally {
+        update({ adjusting: false });
+      }
+    },
     async change(next) {
       const track = local?.getVideoTracks()[0];
       if (!track || paused || closed) return false;
@@ -169,6 +194,8 @@ function link(sender, update, receive, fail, usb = false) {
           requestMode(next, track.getCapabilities?.() || {}),
         );
         mode = next;
+        adapt.reset();
+        update({ range: await setColor(track, ev) });
         await tune(peer.getSenders()[0], mode);
         update({ note: "", switching: false });
         return true;
@@ -193,6 +220,13 @@ function link(sender, update, receive, fail, usb = false) {
           stream.getTracks().forEach((t) => t.stop());
           return;
         }
+        adapt.reset();
+        const range = await setColor(stream.getVideoTracks()[0], ev);
+        if (closed) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        update({ range });
         local = stream;
         receive(stream);
         const track = stream.getVideoTracks()[0];
@@ -335,7 +369,7 @@ export function Phone() {
     conn = useRef();
   const [d, set] = useState({}),
     [rear, toggle] = useState(false),
-    [width, quality] = useState(-2);
+    [width, quality] = useState(1920);
   useEffect(() => {
     if (!/^[\w-]{32}$/.test(location.hash.slice(1))) {
       set({ error: "Scan a new code from Phone camera on the other device." });
@@ -419,10 +453,35 @@ export function Phone() {
                 Flip camera
               </button>
             )}
+            {d.live && d.range && (
+              <div className="light">
+                <span>Exposure · {d.range.value.toFixed(1)} EV</span>
+                <div>
+                  {[-1, 0, 1].map((step) => (
+                    <button
+                      key={step}
+                      disabled={d.adjusting || d.switching || d.paused}
+                      onClick={() =>
+                        conn.current.exposure(
+                          step
+                            ? d.range.value +
+                                step *
+                                  d.range.step *
+                                  Math.max(1, Math.round(0.33 / d.range.step))
+                            : 0,
+                        )
+                      }
+                    >
+                      {step === 0 ? "Reset" : step < 0 ? "Darker" : "Lighter"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {d.approved && (!d.busy || d.live) && (
               <select
                 aria-label="Stream quality"
-                disabled={d.taking || d.switching || d.paused}
+                disabled={d.taking || d.adjusting || d.switching || d.paused}
                 value={width}
                 onChange={async (e) => {
                   const next = Number(e.target.value);
@@ -431,10 +490,10 @@ export function Phone() {
                 }}
               >
                 <option value="-2">Smooth · 720p at 30 fps</option>
-                <option value="0">Max · Native detail</option>
+                <option value="0">Max · Adaptive detail</option>
                 <option value="-1">Motion · Prioritize FPS</option>
                 <option value="3840">4K · High bandwidth</option>
-                <option value="1920">1080p · High detail</option>
+                <option value="1920">1080p · Smooth HD (30 fps)</option>
                 <option value="1280">720p · Balanced</option>
                 <option value="854">480p · Save data</option>
               </select>
