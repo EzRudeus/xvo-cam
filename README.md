@@ -1,17 +1,9 @@
-# XVO Cam
+# [XVO Cam](https://xvo-cam.vercel.app)
 
-[Open XVO Cam](https://xvo-cam.vercel.app/) on your computer, click Pair phone and scan the QR code. Match the numbers on both devices, approve the phone, then tap Share camera. Keep the phone page visible.
+Stream your phone camera to a desktop browser. Open the site on your computer, scan the QR code on the same Wi-Fi, match the numbers and tap **Share camera**.
 
-Use Open output for a video-only window. Share that window in Discord or Meet. For apps that need a webcam, capture the window in OBS Studio and start [OBS Virtual Camera](https://obsproject.com/kb/virtual-camera-guide). Use your computer mic for audio.
+Switch cameras, adjust quality, rotate the picture or open a clean video window. Auto mode starts at 1080p and can step down to 720p. Actual resolution depends on the device and connection.
 
-## Privacy and connection
+Video travels directly over WebRTC. PeerJS and Cloudflare STUN help devices connect. There's no microphone or recording. Keep the phone tab visible and the QR code private.
 
-Camera video travels directly between browsers over WebRTC. The hosted version uses PeerJS Cloud for signaling and Cloudflare STUN for connection discovery. They can see connection metadata. There is no recording, tracking model or media relay. Keep the QR code private. It expires in five minutes.
-
-Use the same private Wi-Fi. Guest networks, strict firewalls and client isolation may block video. Actual resolution depends on the phone and network. Keep the output window visible during capture.
-
-## Local setup
-
-Use Node 22.12+ and run npm ci, npm run build and npm start. Open http://127.0.0.1:4182. The local bridge uses HTTPS on port 4443. Supply trusted PEM files via XVO_CERT and XVO_KEY for the computer's LAN address. Android USB mode uses Chrome port forwarding from localhost:4443 to the same computer port. The hosted site needs no local certificate.
-
-npm test checks the production QR flow in Chrome with a simulated camera. It also checks output framing, camera switching, pause and disconnect.
+For local use with Node 22.12+, run `npm ci`, `npm run build` and `npm start`. Open http://127.0.0.1:4182. Local Wi-Fi pairing needs trusted PEM files in `XVO_CERT` and `XVO_KEY`. The hosted site handles HTTPS for you.
