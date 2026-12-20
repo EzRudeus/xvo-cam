@@ -39,7 +39,7 @@ const click = (page, name) =>
     );
     console.log("QR and code match");
     await click(d, "Approve phone");
-    assert.equal(await p.getByLabel("Stream quality").inputValue(), "1920");
+    assert.equal(await p.getByLabel("Stream quality").inputValue(), "-3");
     await click(p, "Share camera");
     await d.waitForFunction(
       () => document.querySelector("video").videoWidth > 0,

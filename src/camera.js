@@ -133,3 +133,7 @@ export function adaptive(peer) {
     },
   };
 }
+
+export function slowSamples(previous, fps) {
+  return Number.isFinite(fps) && fps > 0 && fps < 22 ? previous + 1 : 0;
+}

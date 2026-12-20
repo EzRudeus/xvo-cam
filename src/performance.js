@@ -20,11 +20,14 @@ export function observeStream(video, connection, report) {
     last,
     callback,
     delays = [],
+    received = [],
     pending = false;
   const onFrame = (_, m) => {
     if (closed) return;
     if (Number.isFinite(m.captureTime))
       delays.push(m.expectedDisplayTime - m.captureTime);
+    if (Number.isFinite(m.receiveTime))
+      received.push(m.expectedDisplayTime - m.receiveTime);
     callback = video.requestVideoFrameCallback(onFrame);
   };
   if (video.requestVideoFrameCallback)
@@ -32,7 +35,9 @@ export function observeStream(video, connection, report) {
   const timer = setInterval(async () => {
     if (pending) return;
     pending = true;
-    const delay = median(delays);
+    const delay = median(delays),
+      playout = median(received);
+    received = [];
     delays = [];
     try {
       const stats = await connection.stats();
@@ -56,7 +61,8 @@ export function observeStream(video, connection, report) {
       report(
         (Number.isFinite(fps) ? "Decoded " + fps + " fps · " : "") +
           "Est. video delay " +
-          ms(delay) +
+          (delay === null ? "unavailable" : ms(delay)) +
+          (playout === null ? "" : " / Receive to display " + ms(playout)) +
           " · Buffer " +
           ms(buffer) +
           " · Network RTT " +

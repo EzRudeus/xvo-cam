@@ -60,3 +60,11 @@ test("do not shrink a stream already reduced by WebRTC", () => {
     1,
   );
 });
+
+import { slowSamples } from "./src/camera.js";
+test("adaptive capture starts HD and counts only consecutive low samples", () => {
+  assert.deepEqual(requestMode(-3), requestMode(1920));
+  assert.equal([14, 15, 17, 15, 16, 14].reduce(slowSamples, 0), 6);
+  assert.equal(slowSamples(5, 29), 0);
+  assert.equal(slowSamples(4, 0), 0);
+});

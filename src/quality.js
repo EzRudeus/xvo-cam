@@ -12,7 +12,7 @@ export function requestMode(width, cap = {}) {
       height: { ideal: 720 },
       frameRate: { ideal: cap.frameRate?.max || 120 },
     };
-  if (width === 1920)
+  if (width === 1920 || width === -3)
     return {
       width: { ideal: 1920 },
       height: { ideal: 1080 },
@@ -43,7 +43,7 @@ export async function capture(facingMode, width) {
     stream = await open({});
   }
   const track = stream.getVideoTracks()[0];
-  if (width <= 0 && track.getCapabilities) {
+  if ((width === 0 || width === -1) && track.getCapabilities) {
     try {
       const caps = track.getCapabilities();
       await track.applyConstraints({
@@ -65,7 +65,16 @@ export async function tune(sender, mode) {
     const params = sender.getParameters();
     if (!params.encodings?.length) return;
     params.degradationPreference = "maintain-framerate";
-    for (const layer of params.encodings) layer.scaleResolutionDownBy = 1;
+    for (const layer of params.encodings) {
+      layer.scaleResolutionDownBy = 1;
+      if (mode === -2 || mode === 854) {
+        layer.maxFramerate = 30;
+        layer.maxBitrate = mode === 854 ? 1300000 : 2500000;
+      } else {
+        delete layer.maxFramerate;
+        delete layer.maxBitrate;
+      }
+    }
     await sender.setParameters(params);
   } catch {
     /* Browsers can choose their own adaptation policy. */
@@ -97,11 +106,26 @@ export function monitor(peer, track, update, report) {
             ? ((r.framesEncoded - prev.framesEncoded) * 1000) /
               (r.timestamp - prev.timestamp)
             : null);
+        const source = stats.get(r.mediaSourceId);
+        const cameraFps = source?.framesPerSecond;
+        const bitrate =
+          prev && prev.ssrc === r.ssrc && r.timestamp > prev.timestamp
+            ? Math.round(
+                (8 * (r.bytesSent - prev.bytesSent)) /
+                  (r.timestamp - prev.timestamp),
+              )
+            : null;
         prev = r;
         if (Number.isFinite(fps))
-          report(Math.round(fps), Math.max(r.frameWidth, r.frameHeight));
+          report(
+            Math.round(fps),
+            Math.max(r.frameWidth, r.frameHeight),
+            cameraFps,
+            bitrate,
+            r.qualityLimitationReason,
+          );
         update({
-          capture: describe(s?.width, s?.height, s?.frameRate),
+          capture: describe(s?.width, s?.height, cameraFps),
           sent: describe(r.frameWidth, r.frameHeight, fps),
         });
       }

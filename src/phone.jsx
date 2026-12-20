@@ -1,4 +1,4 @@
-import { watchOrientation, adaptive, setColor } from "./camera.js";
+import { watchOrientation, adaptive, setColor, slowSamples } from "./camera.js";
 import { requestMode } from "./quality.js";
 import {
   capture,
@@ -35,17 +35,28 @@ function link(sender, update, receive, fail, usb = false) {
   const session = { photo: null };
   let unrotate;
   const adapt = adaptive(peer);
-  let ev;
+  let ev,
+    slow = 0,
+    changing = false,
+    automatic = false,
+    adjusting = false;
   if (!sender) listenPhotos(peer, (blob) => session.photo?.(blob));
   const unwatch = sender
     ? monitor(
         peer,
         () => local?.getVideoTracks()[0],
         update,
-        (fps, encodedWidth) => {
+        (fps, encodedWidth, cameraFps, bitrate, reason) => {
           if (!paused && !closed && peer.connectionState === "connected") {
-            send({ fps });
-            adapt.check(fps, encodedWidth);
+            send({ fps, cameraFps, bitrate, reason });
+            if (changing || adjusting) return;
+            if (automatic && mode === -3) {
+              slow = slowSamples(slow, fps);
+              if (slow >= 6) {
+                slow = 0;
+                void controls.change(-2, true);
+              }
+            } else adapt.check(fps, encodedWidth);
           }
         },
       )
@@ -121,7 +132,20 @@ function link(sender, update, receive, fail, usb = false) {
         }
         if (m.error) return end(m.error);
         if (!sender && Number.isInteger(m.fps) && m.fps >= 0 && m.fps <= 500) {
-          session.rate?.("Sent " + m.fps + " fps ·");
+          const camera = Number.isFinite(m.cameraFps)
+            ? "Camera " + Math.round(m.cameraFps) + " fps · "
+            : "";
+          const rate =
+            Number.isFinite(m.bitrate) && m.bitrate >= 0
+              ? " " + (m.bitrate / 1000).toFixed(2) + " Mbps ·"
+              : "";
+          const limit =
+            m.reason === "cpu"
+              ? " CPU limited ·"
+              : m.reason === "bandwidth"
+                ? " Bandwidth limited ·"
+                : "";
+          session.rate?.(camera + "Sent " + m.fps + " fps ·" + rate + limit);
           return;
         }
         if (m.url && !sender) {
@@ -153,7 +177,7 @@ function link(sender, update, receive, fail, usb = false) {
         end("Video connection failed. Check your Wi-Fi and pair again."),
       );
   };
-  return {
+  const controls = {
     close,
     stats: () => peer.getStats(),
     session,
@@ -183,29 +207,37 @@ function link(sender, update, receive, fail, usb = false) {
     async exposure(value) {
       const track = local?.getVideoTracks()[0];
       if (!track || closed) return;
+      adjusting = true;
       update({ adjusting: true });
       try {
         const range = await setColor(track, value);
         ev = range?.value;
         update({ range });
       } finally {
+        adjusting = false;
         update({ adjusting: false });
       }
     },
-    async change(next) {
+    async change(next, fallback = false) {
       const track = local?.getVideoTracks()[0];
-      if (!track || paused || closed) return false;
+      if (!track || paused || closed || changing) return false;
+      changing = true;
       update({ switching: true, note: "Changing quality…" });
       try {
         await track.applyConstraints({
           ...requestMode(next, track.getCapabilities?.() || {}),
           facingMode: track.getConstraints().facingMode,
         });
+        if (!fallback) automatic = next === -3;
+        slow = 0;
         mode = next;
         adapt.reset();
         update({ range: await setColor(track, ev) });
         await tune(peer.getSenders()[0], mode);
-        update({ note: "", switching: false });
+        update({
+          note: fallback ? "Auto switched to 720p for smoother motion." : "",
+          switching: false,
+        });
         return true;
       } catch {
         update({
@@ -213,6 +245,8 @@ function link(sender, update, receive, fail, usb = false) {
           note: "Mode unavailable. Kept the previous quality.",
         });
         return false;
+      } finally {
+        changing = false;
       }
     },
     async share(facingMode, width = 0) {
@@ -222,6 +256,8 @@ function link(sender, update, receive, fail, usb = false) {
             "Camera requires trusted HTTPS or forwarded localhost. Try Android USB on the desktop.",
           );
         local?.getTracks().forEach((t) => t.stop());
+        automatic = width === -3;
+        slow = 0;
         mode = width;
         let stream;
         try {
@@ -286,6 +322,7 @@ function link(sender, update, receive, fail, usb = false) {
       }
     },
   };
+  return controls;
 }
 
 export function Pair({ accept, cancel }) {
@@ -402,7 +439,7 @@ export function Phone() {
     conn = useRef();
   const [d, set] = useState({}),
     [rear, toggle] = useState(false),
-    [width, quality] = useState(1920);
+    [width, quality] = useState(-3);
   useEffect(() => {
     if (!/^[\w-]{32}$/.test(location.hash.slice(1))) {
       set({ error: "Scan a new code from Phone camera on the other device." });
@@ -548,6 +585,7 @@ export function Phone() {
                     quality(next);
                 }}
               >
+                <option value="-3">Auto · 1080p with 720p fallback</option>
                 <option value="-2">Smooth · 720p at 30 fps</option>
                 <option value="0">Max · Adaptive detail</option>
                 <option value="-1">Motion · Prioritize FPS</option>
