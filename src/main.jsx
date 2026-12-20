@@ -1,3 +1,5 @@
+import { trackRotation } from "./camera.js";
+import { observeStream } from "./performance.js";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -19,7 +21,7 @@ import {
   PictureInPicture2,
   X,
 } from "lucide-react";
-import { Pair, Phone } from "./phone.jsx";
+import { Pair, Phone, ReceivedPhoto } from "./phone.jsx";
 import "@fontsource/space-grotesk/400.css";
 import "@fontsource/space-grotesk/600.css";
 import "@fontsource/ibm-plex-mono/400.css";
@@ -45,6 +47,10 @@ function frame(v, turn, mirror, fill) {
   });
 }
 function Studio() {
+  const [autoTurn, autoRotate] = useState(0);
+  const [metrics, setMetrics] = useState("");
+  const [remote, setRemote] = useState("");
+  const [photo, setPhoto] = useState(null);
   const [pair, setPair] = useState(false),
     [live, setLive] = useState(false),
     [paused, pause] = useState(false),
@@ -58,13 +64,21 @@ function Studio() {
     session = useRef(),
     pop = useRef(),
     guide = useRef();
+  useEffect(() => {
+    if (live && session.current)
+      return trackRotation(cam.current, session.current.session, autoRotate);
+  }, [live]);
   function stop(msg = "") {
+    autoRotate(0);
+    rotate(0);
     session.current?.close();
     session.current = null;
     pop.current?.close();
     pop.current = null;
     if (cam.current) cam.current.srcObject = null;
     setLive(false);
+    setRemote("");
+    setMetrics("");
     pause(false);
     show(false);
     warn(msg);
@@ -82,9 +96,14 @@ function Studio() {
     const v = cam.current,
       win = pop.current;
     const layout = () => {
-      frame(v, turn, mirror, fill);
+      frame(v, (turn + autoTurn) % 360, mirror, fill);
       if (win && !win.closed)
-        frame(win.document.querySelector("video"), turn, mirror, fill);
+        frame(
+          win.document.querySelector("video"),
+          (turn + autoTurn) % 360,
+          mirror,
+          fill,
+        );
     };
     const o = new ResizeObserver(layout);
     o.observe(v.parentNode);
@@ -94,11 +113,20 @@ function Studio() {
       o.disconnect();
       win?.removeEventListener("resize", layout);
     };
-  }, [turn, mirror, fill, output, live]);
+  }, [turn, autoTurn, mirror, fill, output, live]);
   useEffect(() => {
     if (!live) return;
     const v = cam.current;
-    let count = v.getVideoPlaybackQuality?.().totalVideoFrames,
+    const unwatch = paused
+      ? () => {}
+      : observeStream(v, session.current, setMetrics);
+    const shown = () => {
+      const q = v.getVideoPlaybackQuality?.();
+      return q
+        ? q.totalVideoFrames - q.droppedVideoFrames
+        : v.webkitDecodedFrameCount;
+    };
+    let count = shown(),
       last = performance.now();
     const id = setInterval(() => {
       if (pop.current?.closed) {
@@ -106,7 +134,7 @@ function Studio() {
         show(false);
       }
       const t = performance.now(),
-        n = v.getVideoPlaybackQuality?.().totalVideoFrames;
+        n = shown();
       if (v.videoWidth)
         info(
           v.videoWidth +
@@ -119,10 +147,16 @@ function Studio() {
       last = t;
       count = n;
     }, 1000);
-    return () => clearInterval(id);
+    return () => {
+      clearInterval(id);
+      unwatch();
+    };
   }, [live, paused]);
   function connect(stream, c) {
     session.current = c;
+    c.session.rate = setRemote;
+    setPhoto(null);
+    c.session.photo = setPhoto;
     c.lost = (message) => {
       if (session.current === c) stop(message);
     };
@@ -155,7 +189,7 @@ function Studio() {
     v.playsInline = true;
     v.srcObject = cam.current.srcObject;
     w.document.body.append(v);
-    frame(v, turn, mirror, fill);
+    frame(v, (turn + autoTurn) % 360, mirror, fill);
     show(true);
     warn("");
   }
@@ -177,7 +211,7 @@ function Studio() {
             XVO <span>Cam</span>
           </div>
           <span className="secure">
-            <ShieldCheck /> Video only
+            <ShieldCheck /> No microphone
           </span>
           <button onClick={() => guide.current.showModal()}>
             Sharing guide <ArrowUpRight />
@@ -188,7 +222,7 @@ function Studio() {
         <div className="intro">
           <div>
             <h1>Camera studio</h1>
-            <p>Use your phone as a live camera on this computer.</p>
+            <p>Stream your phone camera to this device.</p>
           </div>
           {!live ? (
             <button className="primary" onClick={pairNow}>
@@ -257,6 +291,16 @@ function Studio() {
                 <Maximize />
               </button>
             </div>
+            {live && !paused && (
+              <div
+                className="metrics"
+                title="Delay estimates use browser capture and display timestamps. Network round-trip time excludes video processing."
+              >
+                <small>
+                  {remote} {metrics || "Measuring stream…"}
+                </small>
+              </div>
+            )}
           </section>
           <aside>
             <section>
@@ -300,6 +344,7 @@ function Studio() {
             </section>
           </aside>
         </div>
+        <ReceivedPhoto blob={photo} clear={() => setPhoto(null)} />
         <footer>
           <span> XVO CAM / WEBRTC </span>
           <span>Camera only · No recording</span>

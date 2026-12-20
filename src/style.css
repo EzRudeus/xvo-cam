@@ -444,3 +444,97 @@ summary {
     font-size: 18px;
   }
 }
+
+.receivedPhoto {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 16px;
+  margin: 16px 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel, #13161a);
+}
+.receivedPhoto img {
+  width: 96px;
+  height: 70px;
+  object-fit: contain;
+  background: #080808;
+  border-radius: 6px;
+}
+.receivedPhoto a {
+  margin-left: auto;
+  color: var(--lime);
+}
+.phoneView select {
+  width: 100%;
+  min-width: 0;
+  background: #161a1e;
+  color: white;
+  padding: 10px;
+  border: 1px solid #333;
+  border-radius: 10px;
+}
+.phoneView .actions {
+  grid-template-columns: minmax(0, 1fr);
+}
+.phoneView small {
+  line-height: 1.7;
+}
+
+.metrics {
+  padding: 0 16px 14px;
+  margin-top: -8px;
+  line-height: 1.6;
+}
+.metrics small {
+  white-space: normal;
+  font-size: 11px;
+}
+
+.light {
+  font-size: 13px;
+  color: var(--muted);
+  display: grid;
+  gap: 6px;
+}
+.light div {
+  display: flex;
+  gap: 6px;
+}
+.light button {
+  flex: 1;
+  padding: 6px;
+  min-height: 38px;
+  font-size: 13px;
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .phoneView {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 20px;
+    width: 96%;
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 12px;
+  }
+  .phoneView video {
+    grid-column: 1;
+    grid-row: 3;
+    max-height: 65dvh;
+  }
+  .phoneView .actions {
+    grid-column: 2;
+    grid-row: 1/5;
+    align-content: center;
+    gap: 6px;
+  }
+  .phoneView .actions button,
+  .phoneView .actions select {
+    min-height: 36px;
+  }
+  .phoneView p {
+    margin: 0;
+  }
+}

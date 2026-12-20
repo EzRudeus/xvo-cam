@@ -1,3 +1,13 @@
+import { watchOrientation, adaptive, setColor, slowSamples } from "./camera.js";
+import { requestMode } from "./quality.js";
+import {
+  capture,
+  tune,
+  monitor,
+  listenPhotos,
+  sendPhoto,
+  describe,
+} from "./quality.js";
 import { hostedSignal } from "./hosted.js";
 const hosted =
   location.protocol === "https:" &&
@@ -5,35 +15,6 @@ const hosted =
 import React, { useEffect, useRef, useState } from "react";
 import qr from "qrcode-generator";
 import { Smartphone } from "lucide-react";
-
-async function preferNativeQuality(track, base) {
-  if ("contentHint" in track) track.contentHint = "detail";
-  try {
-    const caps = track.getCapabilities?.();
-    if (!caps) return;
-    const next = { ...base };
-    if (caps.width?.max) next.width = { ideal: caps.width.max };
-    else delete next.width;
-    if (caps.height?.max) next.height = { ideal: caps.height.max };
-    else delete next.height;
-    if (caps.resizeMode?.includes("none")) next.resizeMode = { exact: "none" };
-    await track.applyConstraints(next);
-  } catch {
-    // Retain the working capture if the driver can't apply these constraints.
-  }
-}
-
-async function preserveSendDetail(sender, highestQuality) {
-  if (!highestQuality) return;
-  try {
-    const params = sender.getParameters();
-    if (!params.encodings?.length) return;
-    params.degradationPreference = "maintain-resolution";
-    await sender.setParameters(params);
-  } catch {
-    // Let the browser control quality if it does not accept the preference.
-  }
-}
 
 function link(sender, update, receive, fail, usb = false) {
   const token = location.hash.slice(1);
@@ -50,13 +31,46 @@ function link(sender, update, receive, fail, usb = false) {
   const peer = new RTCPeerConnection({
     iceServers: hosted ? [{ urls: "stun:stun.cloudflare.com:3478" }] : [],
   });
-  let paused = false,
+  const photos = sender ? peer.createDataChannel("photo") : null;
+  const session = { photo: null };
+  let unrotate;
+  const adapt = adaptive(peer);
+  let ev,
+    slow = 0,
+    changing = false,
+    automatic = false,
+    adjusting = false;
+  if (!sender) listenPhotos(peer, (blob) => session.photo?.(blob));
+  const unwatch = sender
+    ? monitor(
+        peer,
+        () => local?.getVideoTracks()[0],
+        update,
+        (fps, encodedWidth, cameraFps, bitrate, reason) => {
+          if (!paused && !closed && peer.connectionState === "connected") {
+            send({ fps, cameraFps, bitrate, reason });
+            if (changing || adjusting) return;
+            if (automatic && mode === -3) {
+              slow = slowSamples(slow, fps);
+              if (slow >= 6) {
+                slow = 0;
+                void controls.change(-2, true);
+              }
+            } else adapt.check(fps, encodedWidth);
+          }
+        },
+      )
+    : () => {};
+  let mode = 0,
+    paused = false,
     local,
     closed = false,
     timer;
   function close() {
     if (closed) return;
     closed = true;
+    unwatch();
+    unrotate?.();
     clearTimeout(timer);
     local?.getTracks().forEach((t) => t.stop());
     peer.close();
@@ -83,31 +97,57 @@ function link(sender, update, receive, fail, usb = false) {
     }
     if (peer.connectionState === "connected") {
       clearTimeout(timer);
+      if (sender && !unrotate) unrotate = watchOrientation(send);
       update({ live: true });
     }
   };
   peer.ontrack = (e) => {
     if ("jitterBufferTarget" in e.receiver) {
       try {
-        e.receiver.jitterBufferTarget = 40;
+        e.receiver.jitterBufferTarget = 0;
       } catch {}
     }
     if (!sender && e.track.kind === "video" && !closed)
       receive(new MediaStream([e.track]));
   };
   ws.onclose = () =>
-    end(
-      sender
-        ? "Link expired or desktop disconnected. Scan a new QR code."
-        : "Phone pairing unavailable. Use npm start and close other pairings.",
+    queueMicrotask(() =>
+      end(
+        sender
+          ? "Link expired or desktop disconnected. Scan a new QR code."
+          : "Pairing ended. Check the connection and generate a fresh QR code.",
+      ),
     );
+  const candidates = [];
   let chain = Promise.resolve();
   ws.onmessage = (e) => {
     chain = chain
       .then(async () => {
         if (closed) return;
         const m = JSON.parse(e.data);
+        if (!sender && m.orientation) {
+          session.orientation = m.orientation;
+          session.onOrientation?.();
+          return;
+        }
         if (m.error) return end(m.error);
+        if (!sender && Number.isInteger(m.fps) && m.fps >= 0 && m.fps <= 500) {
+          const camera = Number.isFinite(m.cameraFps)
+            ? "Camera " + Math.round(m.cameraFps) + " fps · "
+            : "";
+          const rate =
+            Number.isFinite(m.bitrate) && m.bitrate >= 0
+              ? " " + (m.bitrate / 1000).toFixed(2) + " Mbps ·"
+              : "";
+          const limit =
+            m.reason === "cpu"
+              ? " CPU limited ·"
+              : m.reason === "bandwidth"
+                ? " Bandwidth limited ·"
+                : "";
+          session.rate?.(camera + "Sent " + m.fps + " fps ·" + rate + limit);
+          return;
+        }
         if (m.url && !sender) {
           const q = qr(0, "M");
           q.addData(m.url);
@@ -117,12 +157,17 @@ function link(sender, update, receive, fail, usb = false) {
         else if (sender && m.approved) update({ approved: true });
         else if (m.sdp && m.sdp.type === (sender ? "answer" : "offer")) {
           await peer.setRemoteDescription(m.sdp);
+          for (const candidate of candidates.splice(0))
+            await peer.addIceCandidate(candidate);
+          if (sender) await tune(peer.getSenders()[0], mode);
           if (!sender) {
             await peer.setLocalDescription(await peer.createAnswer());
             send({ sdp: peer.localDescription });
           }
-        } else if (m.ice) await peer.addIceCandidate(m.ice);
-        else if (sender && typeof m.pause === "boolean") {
+        } else if (m.ice) {
+          if (peer.remoteDescription) await peer.addIceCandidate(m.ice);
+          else candidates.push(m.ice);
+        } else if (sender && typeof m.pause === "boolean") {
           paused = m.pause;
           local?.getVideoTracks().forEach((t) => (t.enabled = !m.pause));
           update({ paused: m.pause });
@@ -132,8 +177,13 @@ function link(sender, update, receive, fail, usb = false) {
         end("Video connection failed. Check your Wi-Fi and pair again."),
       );
   };
-  return {
+  const controls = {
     close,
+    stats: () => peer.getStats(),
+    session,
+    snap(v) {
+      return sendPhoto(photos, local.getVideoTracks()[0], v, update);
+    },
     switchMode(next) {
       if (ws.readyState !== 1) {
         close();
@@ -154,6 +204,51 @@ function link(sender, update, receive, fail, usb = false) {
       );
     },
     pause: (pause) => send({ pause }),
+    async exposure(value) {
+      const track = local?.getVideoTracks()[0];
+      if (!track || closed) return;
+      adjusting = true;
+      update({ adjusting: true });
+      try {
+        const range = await setColor(track, value);
+        ev = range?.value;
+        update({ range });
+      } finally {
+        adjusting = false;
+        update({ adjusting: false });
+      }
+    },
+    async change(next, fallback = false) {
+      const track = local?.getVideoTracks()[0];
+      if (!track || paused || closed || changing) return false;
+      changing = true;
+      update({ switching: true, note: "Changing quality…" });
+      try {
+        await track.applyConstraints({
+          ...requestMode(next, track.getCapabilities?.() || {}),
+          facingMode: track.getConstraints().facingMode,
+        });
+        if (!fallback) automatic = next === -3;
+        slow = 0;
+        mode = next;
+        adapt.reset();
+        update({ range: await setColor(track, ev) });
+        await tune(peer.getSenders()[0], mode);
+        update({
+          note: fallback ? "Auto switched to 720p for smoother motion." : "",
+          switching: false,
+        });
+        return true;
+      } catch {
+        update({
+          switching: false,
+          note: "Mode unavailable. Kept the previous quality.",
+        });
+        return false;
+      } finally {
+        changing = false;
+      }
+    },
     async share(facingMode, width = 0) {
       try {
         if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
@@ -161,42 +256,74 @@ function link(sender, update, receive, fail, usb = false) {
             "Camera requires trusted HTTPS or forwarded localhost. Try Android USB on the desktop.",
           );
         local?.getTracks().forEach((t) => t.stop());
-        const base = {
-          facingMode: { ideal: facingMode },
-          frameRate: { ideal: 30, max: 30 },
-        };
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            ...base,
-            width: { ideal: width || 1920 },
-            height: { ideal: width ? Math.round((width * 9) / 16) : 1080 },
-          },
-          audio: false,
-        });
+        automatic = width === -3;
+        slow = 0;
+        mode = width;
+        let stream;
+        try {
+          stream = await capture(facingMode, width);
+          if (document.hidden) {
+            stream.getTracks().forEach((t) => t.stop());
+            update({
+              busy: false,
+              note: "Return to the phone page and tap Share camera again.",
+            });
+            return;
+          }
+        } catch (error) {
+          if (closed) return;
+          if (!local) {
+            update({
+              busy: false,
+              note:
+                error.name === "TimeoutError"
+                  ? error.message
+                  : error.name === "NotAllowedError"
+                    ? "Allow camera access in the browser settings and try again."
+                    : error.name === "NotFoundError"
+                      ? "No camera found. Check your device or switch cameras."
+                      : "Camera unavailable. Close other camera apps and try again.",
+            });
+            return;
+          }
+          if (error.name === "NotAllowedError") throw error;
+          const previous = facingMode === "user" ? "environment" : "user";
+          stream = await capture(previous, width);
+          update({
+            note: "Could not switch cameras. Restored the previous camera.",
+          });
+        }
+        const facing = stream.getVideoTracks()[0].getSettings().facingMode;
+        if (!closed && facing) update({ facing });
         if (closed) {
           stream.getTracks().forEach((t) => t.stop());
           return;
         }
+        adapt.reset();
         local = stream;
-        const track = stream.getVideoTracks()[0];
-        if (!width) await preferNativeQuality(track, base);
-        if (closed) return;
+        const range = await Promise.race([
+          setColor(stream.getVideoTracks()[0], ev).catch(() => null),
+          new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
+        ]);
+        if (closed) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        update({ range });
+        local = stream;
         receive(stream);
-        const { width: captureWidth, height: captureHeight } = track.getSettings();
-        update({ capture: captureWidth && captureHeight ? `${captureWidth}×${captureHeight}` : "" });
+        const track = stream.getVideoTracks()[0];
         track.onended = () => end("Camera stopped.");
         const sender = peer.getSenders().find((s) => s.track?.kind === "video");
         track.enabled = !paused;
         if (sender) {
           await sender.replaceTrack(track);
-          await preserveSendDetail(sender, !width);
+          await tune(sender, mode);
           update({ switching: false });
           return;
         }
-        const outbound = peer.addTrack(track, stream);
+        peer.addTrack(track, stream);
         await peer.setLocalDescription(await peer.createOffer());
-        await preserveSendDetail(outbound, !width);
-        if (closed) return;
         send({ sdp: peer.localDescription });
         timer = setTimeout(
           () => end("Could not reach the desktop. Check Wi-Fi isolation."),
@@ -209,6 +336,7 @@ function link(sender, update, receive, fail, usb = false) {
       }
     },
   };
+  return controls;
 }
 
 export function Pair({ accept, cancel }) {
@@ -325,15 +453,18 @@ export function Phone() {
     conn = useRef();
   const [d, set] = useState({}),
     [rear, toggle] = useState(false),
-    [width, quality] = useState(0);
+    [width, quality] = useState(-3);
   useEffect(() => {
     if (!/^[\w-]{32}$/.test(location.hash.slice(1))) {
-      set({ error: "Scan a new code from Phone camera on your computer." });
+      set({ error: "Scan a new code from Phone camera on the other device." });
       return;
     }
     const c = link(
       true,
-      (p) => set((old) => ({ ...old, ...p })),
+      (p) => {
+        if (p.facing) toggle(p.facing === "environment");
+        set((old) => ({ ...old, ...p }));
+      },
       (s) => {
         video.current.srcObject = s;
         video.current.play().catch(() => {});
@@ -356,6 +487,22 @@ export function Phone() {
       window.removeEventListener("pagehide", stop);
     };
   }, []);
+  useEffect(() => {
+    if (!d.live || d.paused || d.error || !navigator.wakeLock) return;
+    let released = false,
+      lock;
+    navigator.wakeLock
+      .request("screen")
+      .then((handle) => {
+        if (released) return handle.release();
+        lock = handle;
+      })
+      .catch(() => {});
+    return () => {
+      released = true;
+      lock?.release().catch(() => {});
+    };
+  }, [d.live, d.paused, d.error]);
   return (
     <main className="phoneView">
       <h2>
@@ -369,23 +516,40 @@ export function Phone() {
             {d.paused
               ? "Paused by desktop"
               : d.live
-                ? `Live · Video only${d.capture ? ` · Camera ${d.capture}` : ""}`
+                ? "Live · No microphone"
                 : d.busy
                   ? "Connecting…"
                   : d.approved
-                    ? "Share video with your paired computer for live sharing. The computer can share this video with other apps. Keep this page visible. No microphone or GPS."
+                    ? "Share video with your paired device. Photos are sent only when you tap the photo button. Keep this page visible. No microphone or GPS."
                     : d.code
-                      ? "Match this number on your computer and approve the phone."
+                      ? "Match this number on the other device and approve the phone."
                       : "Connecting to desktop…"}
           </p>
+          {!d.live && d.note && <p role="alert">{d.note}</p>}
           {d.code && !d.busy && <strong>{d.code}</strong>}
           <video ref={video} hidden={!d.busy} playsInline autoPlay muted />
           <div className="actions">
             {d.live && (
+              <>
+                <small>
+                  Camera · {d.capture || "Measuring…"}
+                  <br />
+                  Sending · {d.paused ? "Paused" : d.sent || "Measuring…"}
+                </small>
+                <button
+                  disabled={d.paused || d.switching || d.taking}
+                  onClick={() => conn.current.snap(video.current)}
+                >
+                  Take &amp; send photo
+                </button>
+                {d.note && <small role="status">{d.note}</small>}
+              </>
+            )}
+            {d.live && (
               <button
-                disabled={d.switching || d.paused}
+                disabled={d.adjusting || d.switching || d.paused || d.taking}
                 onClick={() => {
-                  set({ ...d, switching: true });
+                  set({ ...d, switching: true, note: "" });
                   toggle(!rear);
                   conn.current.share(rear ? "user" : "environment", width);
                 }}
@@ -393,25 +557,67 @@ export function Phone() {
                 Flip camera
               </button>
             )}
+            {d.live && d.range && (
+              <div className="light">
+                <span>Exposure · {d.range.value.toFixed(1)} EV</span>
+                <div>
+                  {[-1, 0, 1].map((step) => (
+                    <button
+                      key={step}
+                      disabled={d.adjusting || d.switching || d.paused}
+                      onClick={() =>
+                        conn.current.exposure(
+                          step
+                            ? d.range.value +
+                                step *
+                                  d.range.step *
+                                  Math.max(1, Math.round(0.33 / d.range.step))
+                            : 0,
+                        )
+                      }
+                    >
+                      {step === 0 ? "Reset" : step < 0 ? "Darker" : "Lighter"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {d.approved && (!d.busy || d.live) && (
+              <select
+                aria-label="Stream quality"
+                disabled={
+                  (d.busy && !d.live) ||
+                  d.taking ||
+                  d.adjusting ||
+                  d.switching ||
+                  d.paused
+                }
+                value={width}
+                onChange={async (e) => {
+                  const next = Number(e.target.value);
+                  if (!d.live || (await conn.current.change(next)))
+                    quality(next);
+                }}
+              >
+                <option value="-3">Auto · 1080p with 720p fallback</option>
+                <option value="-2">Smooth · 720p at 30 fps</option>
+                <option value="0">Max · Adaptive detail</option>
+                <option value="-1">Motion · Prioritize FPS</option>
+                <option value="3840">4K · High bandwidth</option>
+                <option value="1920">1080p · Smooth HD (30 fps)</option>
+                <option value="1280">720p · Balanced</option>
+                <option value="854">480p · Save data</option>
+              </select>
+            )}
             {d.approved && !d.busy && (
               <>
-                <select
-                  aria-label="Stream quality"
-                  value={width}
-                  onChange={(e) => quality(Number(e.target.value))}
-                >
-                  <option value="0">Highest available · Camera detail</option>
-                  <option value="854">480p · Save data</option>
-                  <option value="1280">720p · Balanced</option>
-                  <option value="1920">1080p · High detail</option>
-                </select>
                 <button onClick={() => toggle(!rear)}>
                   {rear ? "Rear" : "Front"} camera · Switch
                 </button>
                 <button
                   className="primary"
                   onClick={() => {
-                    set({ ...d, busy: true });
+                    set({ ...d, busy: true, note: "" });
                     conn.current.share(rear ? "environment" : "user", width);
                   }}
                 >
@@ -431,5 +637,43 @@ export function Phone() {
         </>
       )}
     </main>
+  );
+}
+
+export function ReceivedPhoto({ blob, clear }) {
+  const [url, setUrl] = useState(""),
+    [label, setLabel] = useState("");
+  useEffect(() => {
+    if (!blob) return;
+    const next = URL.createObjectURL(blob);
+    setUrl(next);
+    setLabel("");
+    return () => URL.revokeObjectURL(next);
+  }, [blob]);
+  if (!blob || !url) return null;
+  return (
+    <section className="receivedPhoto">
+      <img
+        alt="Latest phone photo"
+        src={url}
+        onLoad={(e) =>
+          setLabel(describe(e.target.naturalWidth, e.target.naturalHeight))
+        }
+      />
+      <div>
+        Latest photo
+        <br />
+        <small>{label}</small>
+      </div>
+      <a
+        download={
+          "XVO-" + Date.now() + (blob.type === "image/png" ? ".png" : ".jpg")
+        }
+        href={url}
+      >
+        Save photo
+      </a>
+      <button onClick={clear}>Dismiss</button>
+    </section>
   );
 }
