@@ -68,3 +68,12 @@ test("adaptive capture starts HD and counts only consecutive low samples", () =>
   assert.equal(slowSamples(5, 29), 0);
   assert.equal(slowSamples(4, 0), 0);
 });
+
+import { gravityAngle } from "./src/camera.js";
+test("gravity detects both sideways turns with screen locked and ignores flat phones", () => {
+  assert.equal(gravityAngle(9, 1), 270);
+  assert.equal(gravityAngle(-9, 1), 90);
+  assert.equal(gravityAngle(0, 9), 0);
+  assert.equal(gravityAngle(0, 0), null);
+  assert.equal(gravityAngle(7, 7), null);
+});

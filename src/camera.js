@@ -7,7 +7,37 @@ export function rotationFor(width, height, orientation) {
   if (height > width === portrait) return 0;
   return angle === 270 || angle === 180 ? 270 : 90;
 }
+export function gravityAngle(x, y) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  if (Math.abs(x) > 6 && Math.abs(x) > Math.abs(y) * 1.35)
+    return x > 0 ? 270 : 90;
+  if (Math.abs(y) > 6 && Math.abs(y) > Math.abs(x) * 1.35)
+    return y > 0 ? 0 : 180;
+  return null;
+}
 export function watchOrientation(send) {
+  let physical = null,
+    candidate,
+    since,
+    last;
+  function motion(event) {
+    const { x, y } = event.accelerationIncludingGravity || {};
+    const next = gravityAngle(x, y);
+    if (next !== candidate) {
+      candidate = next;
+      since = performance.now();
+      return;
+    }
+    if (
+      next !== null &&
+      performance.now() - since >= 180 &&
+      physical !== next
+    ) {
+      physical = next;
+      report();
+    }
+  }
+  window.addEventListener("devicemotion", motion);
   let timer;
   const orientation = screen.orientation;
   function report() {
@@ -18,14 +48,25 @@ export function watchOrientation(send) {
       const portrait = orientation?.type
         ? orientation.type.startsWith("portrait")
         : matchMedia("(orientation: portrait)").matches;
-      send({ orientation: { angle, portrait } });
-    }, 220);
+      const current =
+        physical == null
+          ? { angle, portrait }
+          : { angle: physical, portrait: physical % 180 === 0 };
+      const key = JSON.stringify(current);
+      if (key !== last) {
+        last = key;
+        send({ orientation: current });
+      }
+    }, 80);
   }
   orientation?.addEventListener?.("change", report);
   window.addEventListener("orientationchange", report);
   window.addEventListener("resize", report);
   report();
+  const poll = setInterval(report, 1000);
   return () => {
+    clearInterval(poll);
+    window.removeEventListener("devicemotion", motion);
     clearTimeout(timer);
     orientation?.removeEventListener?.("change", report);
     window.removeEventListener("orientationchange", report);
@@ -41,7 +82,7 @@ export function trackRotation(video, session, apply) {
         apply(
           rotationFor(video.videoWidth, video.videoHeight, session.orientation),
         ),
-      250,
+      120,
     );
   }
   session.onOrientation = update;
