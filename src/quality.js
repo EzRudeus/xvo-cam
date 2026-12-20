@@ -21,12 +21,11 @@ export function requestMode(width, cap = {}) {
   const max = width === 0;
   const w = max ? cap.width?.max || 3840 : width;
   const h = max ? cap.height?.max || 2160 : Math.round((width * 9) / 16);
-  const fps = max ? cap.frameRate?.max || 60 : width < 1280 ? 30 : 60;
+  const fps = width < 1280 ? 30 : 60;
   return {
     width: { ideal: w },
     height: { ideal: h },
-    frameRate: { ideal: fps },
-    ...(max ? { resizeMode: { ideal: "none" } } : {}),
+    ...(max ? { resizeMode: { ideal: "none" } } : { frameRate: { ideal: fps } }),
   };
 }
 export async function capture(facingMode, width) {
@@ -99,12 +98,13 @@ async function openCamera(facingMode, width) {
 export async function tune(sender, mode) {
   if (!sender?.track) return;
   try {
-    sender.track.contentHint = "motion";
+    sender.track.contentHint = mode === 0 ? "detail" : "motion";
   } catch {}
   try {
     const params = sender.getParameters();
     if (!params.encodings?.length) return;
-    params.degradationPreference = "maintain-framerate";
+    params.degradationPreference =
+      mode === 0 ? "maintain-resolution" : "maintain-framerate";
     for (const layer of params.encodings) {
       layer.scaleResolutionDownBy = 1;
       if (mode === -2 || mode === 854) {

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { rotationFor, nextScale, setColor } from "./src/camera.js";
-import { requestMode } from "./src/quality.js";
+import { requestMode, tune } from "./src/quality.js";
 test("1080p defaults to a 30 fps target", () => {
   const mode = requestMode(1920);
   assert.equal(mode.height.ideal, 1080);
@@ -102,4 +102,19 @@ test("busy camera gets one lower-resolution retry and denied permissions never r
     if (old) Object.defineProperty(navigator, "mediaDevices", old);
     else delete navigator.mediaDevices;
   }
+});
+
+test("highest quality prioritizes native dimensions without imposing camera FPS", () => {
+  const mode = requestMode(0, { width: { max: 8192 }, height: { max: 6144 }, frameRate: { max: 120 } });
+  assert.deepEqual(mode, { width: { ideal: 8192 }, height: { ideal: 6144 }, resizeMode: { ideal: "none" } });
+});
+test("highest quality favors detail, while adaptive mode still favors motion", async () => {
+  const params = { encodings: [{}] };
+  const sender = { track: {}, getParameters: () => params, setParameters: async () => {} };
+  await tune(sender, 0);
+  assert.equal(params.degradationPreference, "maintain-resolution");
+  assert.equal(sender.track.contentHint, "detail");
+  await tune(sender, -3);
+  assert.equal(params.degradationPreference, "maintain-framerate");
+  assert.equal(sender.track.contentHint, "motion");
 });
