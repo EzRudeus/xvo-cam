@@ -30,10 +30,18 @@ export function requestMode(width, cap = {}) {
   };
 }
 export async function capture(facingMode, width) {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: false,
-    video: { facingMode: { ideal: facingMode }, ...requestMode(width) },
-  });
+  const open = (constraints) =>
+    navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: facingMode }, ...constraints },
+    });
+  let stream;
+  try {
+    stream = await open(requestMode(width));
+  } catch (e) {
+    if (e.name !== "OverconstrainedError") throw e;
+    stream = await open({});
+  }
   const track = stream.getVideoTracks()[0];
   if (width <= 0 && track.getCapabilities) {
     try {
@@ -90,7 +98,8 @@ export function monitor(peer, track, update, report) {
               (r.timestamp - prev.timestamp)
             : null);
         prev = r;
-        if (Number.isFinite(fps)) report(Math.round(fps));
+        if (Number.isFinite(fps))
+          report(Math.round(fps), Math.max(r.frameWidth, r.frameHeight));
         update({
           capture: describe(s?.width, s?.height, s?.frameRate),
           sent: describe(r.frameWidth, r.frameHeight, fps),

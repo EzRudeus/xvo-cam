@@ -45,3 +45,18 @@ test("exposure compensation is clamped and unsupported devices keep their native
     { exposureCompensation: -1 },
   ]);
 });
+
+test("do not shrink a stream already reduced by WebRTC", () => {
+  assert.equal(
+    nextScale({
+      fps: 14,
+      target: 30,
+      scale: 1,
+      low: 3,
+      high: 0,
+      width: 1920,
+      encodedWidth: 960,
+    }).scale,
+    1,
+  );
+});

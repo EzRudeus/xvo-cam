@@ -42,10 +42,10 @@ function link(sender, update, receive, fail, usb = false) {
         peer,
         () => local?.getVideoTracks()[0],
         update,
-        (fps) => {
+        (fps, encodedWidth) => {
           if (!paused && !closed && peer.connectionState === "connected") {
             send({ fps });
-            adapt.check(fps);
+            adapt.check(fps, encodedWidth);
           }
         },
       )
@@ -93,18 +93,21 @@ function link(sender, update, receive, fail, usb = false) {
   peer.ontrack = (e) => {
     if ("jitterBufferTarget" in e.receiver) {
       try {
-        e.receiver.jitterBufferTarget = 20;
+        e.receiver.jitterBufferTarget = 0;
       } catch {}
     }
     if (!sender && e.track.kind === "video" && !closed)
       receive(new MediaStream([e.track]));
   };
   ws.onclose = () =>
-    end(
-      sender
-        ? "Link expired or desktop disconnected. Scan a new QR code."
-        : "Phone pairing unavailable. Use npm start and close other pairings.",
+    queueMicrotask(() =>
+      end(
+        sender
+          ? "Link expired or desktop disconnected. Scan a new QR code."
+          : "Pairing ended. Check the connection and generate a fresh QR code.",
+      ),
     );
+  const candidates = [];
   let chain = Promise.resolve();
   ws.onmessage = (e) => {
     chain = chain
@@ -130,13 +133,17 @@ function link(sender, update, receive, fail, usb = false) {
         else if (sender && m.approved) update({ approved: true });
         else if (m.sdp && m.sdp.type === (sender ? "answer" : "offer")) {
           await peer.setRemoteDescription(m.sdp);
+          for (const candidate of candidates.splice(0))
+            await peer.addIceCandidate(candidate);
           if (sender) await tune(peer.getSenders()[0], mode);
           if (!sender) {
             await peer.setLocalDescription(await peer.createAnswer());
             send({ sdp: peer.localDescription });
           }
-        } else if (m.ice) await peer.addIceCandidate(m.ice);
-        else if (sender && typeof m.pause === "boolean") {
+        } else if (m.ice) {
+          if (peer.remoteDescription) await peer.addIceCandidate(m.ice);
+          else candidates.push(m.ice);
+        } else if (sender && typeof m.pause === "boolean") {
           paused = m.pause;
           local?.getVideoTracks().forEach((t) => (t.enabled = !m.pause));
           update({ paused: m.pause });
@@ -190,9 +197,10 @@ function link(sender, update, receive, fail, usb = false) {
       if (!track || paused || closed) return false;
       update({ switching: true, note: "Changing quality…" });
       try {
-        await track.applyConstraints(
-          requestMode(next, track.getCapabilities?.() || {}),
-        );
+        await track.applyConstraints({
+          ...requestMode(next, track.getCapabilities?.() || {}),
+          facingMode: track.getConstraints().facingMode,
+        });
         mode = next;
         adapt.reset();
         update({ range: await setColor(track, ev) });
@@ -215,7 +223,32 @@ function link(sender, update, receive, fail, usb = false) {
           );
         local?.getTracks().forEach((t) => t.stop());
         mode = width;
-        const stream = await capture(facingMode, width);
+        let stream;
+        try {
+          stream = await capture(facingMode, width);
+        } catch (error) {
+          if (closed) return;
+          if (!local) {
+            update({
+              busy: false,
+              note:
+                error.name === "NotAllowedError"
+                  ? "Allow camera access in the browser settings and try again."
+                  : error.name === "NotFoundError"
+                    ? "No camera found. Check your device or switch cameras."
+                    : "Camera unavailable. Close other camera apps and try again.",
+            });
+            return;
+          }
+          if (error.name === "NotAllowedError") throw error;
+          const previous = facingMode === "user" ? "environment" : "user";
+          stream = await capture(previous, width);
+          update({
+            note: "Could not switch cameras. Restored the previous camera.",
+          });
+        }
+        const facing = stream.getVideoTracks()[0].getSettings().facingMode;
+        if (!closed && facing) update({ facing });
         if (closed) {
           stream.getTracks().forEach((t) => t.stop());
           return;
@@ -377,7 +410,10 @@ export function Phone() {
     }
     const c = link(
       true,
-      (p) => set((old) => ({ ...old, ...p })),
+      (p) => {
+        if (p.facing) toggle(p.facing === "environment");
+        set((old) => ({ ...old, ...p }));
+      },
       (s) => {
         video.current.srcObject = s;
         video.current.play().catch(() => {});
@@ -400,6 +436,22 @@ export function Phone() {
       window.removeEventListener("pagehide", stop);
     };
   }, []);
+  useEffect(() => {
+    if (!d.live || d.paused || d.error || !navigator.wakeLock) return;
+    let released = false,
+      lock;
+    navigator.wakeLock
+      .request("screen")
+      .then((handle) => {
+        if (released) return handle.release();
+        lock = handle;
+      })
+      .catch(() => {});
+    return () => {
+      released = true;
+      lock?.release().catch(() => {});
+    };
+  }, [d.live, d.paused, d.error]);
   return (
     <main className="phoneView">
       <h2>
@@ -422,6 +474,7 @@ export function Phone() {
                       ? "Match this number on the other device and approve the phone."
                       : "Connecting to desktop…"}
           </p>
+          {!d.live && d.note && <p role="alert">{d.note}</p>}
           {d.code && !d.busy && <strong>{d.code}</strong>}
           <video ref={video} hidden={!d.busy} playsInline autoPlay muted />
           <div className="actions">
@@ -443,9 +496,9 @@ export function Phone() {
             )}
             {d.live && (
               <button
-                disabled={d.switching || d.paused || d.taking}
+                disabled={d.adjusting || d.switching || d.paused || d.taking}
                 onClick={() => {
-                  set({ ...d, switching: true });
+                  set({ ...d, switching: true, note: "" });
                   toggle(!rear);
                   conn.current.share(rear ? "user" : "environment", width);
                 }}
@@ -481,7 +534,13 @@ export function Phone() {
             {d.approved && (!d.busy || d.live) && (
               <select
                 aria-label="Stream quality"
-                disabled={d.taking || d.adjusting || d.switching || d.paused}
+                disabled={
+                  (d.busy && !d.live) ||
+                  d.taking ||
+                  d.adjusting ||
+                  d.switching ||
+                  d.paused
+                }
                 value={width}
                 onChange={async (e) => {
                   const next = Number(e.target.value);
@@ -506,7 +565,7 @@ export function Phone() {
                 <button
                   className="primary"
                   onClick={() => {
-                    set({ ...d, busy: true });
+                    set({ ...d, busy: true, note: "" });
                     conn.current.share(rear ? "environment" : "user", width);
                   }}
                 >

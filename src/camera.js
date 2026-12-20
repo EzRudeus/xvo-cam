@@ -77,11 +77,21 @@ export async function setColor(track, ev) {
     ? { min: range.min, max: range.max, step: range.step || 0.1, value: actual }
     : null;
 }
-export function nextScale({ fps, target, scale, low, high, width }) {
+export function nextScale({
+  fps,
+  target,
+  scale,
+  low,
+  high,
+  width,
+  encodedWidth,
+}) {
   const ceiling = Math.max(1, width / 854);
   const goal = Math.min(30, target || 30);
   if (!Number.isFinite(fps) || fps <= 0) return { scale, low: 0, high: 0 };
-  low = fps < goal * 0.75 ? low + 1 : 0;
+  // Avoid stacking our scaling on top of WebRTC congestion control.
+  const limited = encodedWidth && encodedWidth < (width / scale) * 0.9;
+  low = !limited && fps < goal * 0.75 ? low + 1 : 0;
   high = fps >= goal * 0.95 ? high + 1 : 0;
   if (low >= 4)
     return { scale: Math.min(ceiling, scale * 1.5), low: 0, high: 0 };
@@ -95,7 +105,7 @@ export function adaptive(peer) {
     reset() {
       state = { scale: 1, low: 0, high: 0 };
     },
-    async check(fps) {
+    async check(fps, encodedWidth) {
       if (busy) return;
       const sender = peer.getSenders().find((s) => s.track?.kind === "video");
       if (!sender?.track.enabled) return;
@@ -106,6 +116,7 @@ export function adaptive(peer) {
         ...state,
         fps,
         target: frameRate,
+        encodedWidth,
         width: Math.max(width, height),
       });
       if (state.scale === prev.scale) return;
