@@ -77,3 +77,29 @@ test("gravity detects both sideways turns with screen locked and ignores flat ph
   assert.equal(gravityAngle(0, 0), null);
   assert.equal(gravityAngle(7, 7), null);
 });
+
+import { capture } from "./src/quality.js";
+test("busy camera gets one lower-resolution retry and denied permissions never retry", async () => {
+  const old = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+  let calls = 0;
+  try {
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: async (options) => {
+          calls++;
+          if (calls === 1) throw new DOMException("busy", "NotReadableError");
+          if (calls > 2) throw new DOMException("denied", "NotAllowedError");
+          assert.equal(options.video.width.ideal, 1280);
+          return { getVideoTracks: () => [{}] };
+        },
+      },
+    });
+    await capture("user", 1920);
+    await assert.rejects(capture("user", 1920), { name: "NotAllowedError" });
+    assert.equal(calls, 3);
+  } finally {
+    if (old) Object.defineProperty(navigator, "mediaDevices", old);
+    else delete navigator.mediaDevices;
+  }
+});

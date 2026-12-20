@@ -21,6 +21,10 @@ export function hostedSignal(sender, fragment) {
     () => fail("Pairing expired. Scan a new code."),
     300000,
   );
+  const connecting = setTimeout(
+    () => fail("Pairing timed out. Check Wi-Fi and try a new QR code."),
+    30000,
+  );
   function fail(message) {
     if (socket.readyState !== 3) {
       emit({ error: message });
@@ -32,6 +36,7 @@ export function hostedSignal(sender, fragment) {
     readyState: 0,
     close() {
       if (this.readyState === 3) return;
+      clearTimeout(connecting);
       this.readyState = 3;
       clearTimeout(timer);
       channel?.close();
@@ -66,7 +71,10 @@ export function hostedSignal(sender, fragment) {
         attach(
           node.connect(address, { reliable: true, serialization: "json" }),
         );
-      else emit({ url: location.origin + "/phone#" + id });
+      else {
+        clearTimeout(connecting);
+        emit({ url: location.origin + "/phone#" + id });
+      }
     });
     node.on("connection", (conn) => {
       if (!sender && !channel) attach(conn);
@@ -88,6 +96,7 @@ export function hostedSignal(sender, fragment) {
           const code = String(
             100000 + (parseInt((await pass("match")).slice(0, 8), 16) % 900000),
           );
+          clearTimeout(connecting);
           authenticated = true;
           socket.readyState = 1;
           emit({ code });

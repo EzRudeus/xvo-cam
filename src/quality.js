@@ -30,6 +30,32 @@ export function requestMode(width, cap = {}) {
   };
 }
 export async function capture(facingMode, width) {
+  let timeout,
+    expired = false;
+  const pending = openCamera(facingMode, width).then((stream) => {
+    if (expired) stream.getTracks().forEach((track) => track.stop());
+    return stream;
+  });
+  try {
+    return await Promise.race([
+      pending,
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => {
+          expired = true;
+          reject(
+            new DOMException(
+              "Camera timed out. Check camera permission and retry.",
+              "TimeoutError",
+            ),
+          );
+        }, 30000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+async function openCamera(facingMode, width) {
   const open = (constraints) =>
     navigator.mediaDevices.getUserMedia({
       audio: false,
@@ -39,8 +65,22 @@ export async function capture(facingMode, width) {
   try {
     stream = await open(requestMode(width));
   } catch (e) {
-    if (e.name !== "OverconstrainedError") throw e;
-    stream = await open({});
+    if (
+      ![
+        "OverconstrainedError",
+        "NotReadableError",
+        "AbortError",
+        "ConstraintNotSatisfiedError",
+      ].includes(e.name)
+    )
+      throw e;
+    if (e.name === "NotReadableError" || e.name === "AbortError")
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    stream = await open({
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
+      frameRate: { ideal: 30 },
+    });
   }
   const track = stream.getVideoTracks()[0];
   if ((width === 0 || width === -1) && track.getCapabilities) {

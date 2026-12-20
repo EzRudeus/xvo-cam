@@ -262,17 +262,27 @@ function link(sender, update, receive, fail, usb = false) {
         let stream;
         try {
           stream = await capture(facingMode, width);
+          if (document.hidden) {
+            stream.getTracks().forEach((t) => t.stop());
+            update({
+              busy: false,
+              note: "Return to the phone page and tap Share camera again.",
+            });
+            return;
+          }
         } catch (error) {
           if (closed) return;
           if (!local) {
             update({
               busy: false,
               note:
-                error.name === "NotAllowedError"
-                  ? "Allow camera access in the browser settings and try again."
-                  : error.name === "NotFoundError"
-                    ? "No camera found. Check your device or switch cameras."
-                    : "Camera unavailable. Close other camera apps and try again.",
+                error.name === "TimeoutError"
+                  ? error.message
+                  : error.name === "NotAllowedError"
+                    ? "Allow camera access in the browser settings and try again."
+                    : error.name === "NotFoundError"
+                      ? "No camera found. Check your device or switch cameras."
+                      : "Camera unavailable. Close other camera apps and try again.",
             });
             return;
           }
@@ -290,7 +300,11 @@ function link(sender, update, receive, fail, usb = false) {
           return;
         }
         adapt.reset();
-        const range = await setColor(stream.getVideoTracks()[0], ev);
+        local = stream;
+        const range = await Promise.race([
+          setColor(stream.getVideoTracks()[0], ev).catch(() => null),
+          new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
+        ]);
         if (closed) {
           stream.getTracks().forEach((t) => t.stop());
           return;
