@@ -1,3 +1,4 @@
+import { PhonePrivacy } from "./Privacy.jsx";
 import { adjust, ranges, proControls, autoStep } from "./pro.js";
 import { watchOrientation, adaptive, setColor } from "./camera.js";
 import { requestMode } from "./quality.js";
@@ -510,7 +511,7 @@ function PairMode({ accept, cancel, usb, switchMode }) {
               : usb
                 ? "Android Chrome · Forward the port below to the same port on this computer over USB, then scan. Keep both devices on the same Wi-Fi for video."
                 : "Connect to the same Wi-Fi and scan with your phone. Only continue if your browser trusts this address."}{" "}
-            Code expires in five minutes.
+            Code expires in five minutes. No app install or automatic media downloads.
           </p>
           <img src={data.img} alt="Pair phone with this desktop" />
           <small>{data.url.split("#")[0]}</small>
@@ -619,6 +620,7 @@ export function Phone() {
       <h2>
         <Smartphone /> XVO Cam · Phone
       </h2>
+      {!d.busy && <PhonePrivacy />}
       {d.error ? (
         <p>{d.error}</p>
       ) : (

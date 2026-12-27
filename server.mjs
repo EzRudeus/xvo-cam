@@ -25,7 +25,7 @@ async function serve(req, res) {
     const path = decodeURIComponent(
       new URL(req.url, "http://localhost").pathname,
     );
-    const file = resolve(root, "." + (path === "/" ? "/index.html" : path));
+    const file = resolve(root, "." + (path === "/" || path === "/privacy" ? "/index.html" : path));
     if (!file.startsWith(root + sep)) throw Error();
     const data = await readFile(file);
     res.writeHead(200, {

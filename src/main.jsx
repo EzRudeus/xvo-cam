@@ -1,3 +1,4 @@
+import { PrivacyPage } from "./Privacy.jsx";
 import { Desk } from "./Desk.jsx";
 import { trackRotation } from "./camera.js";
 import { observeStream } from "./performance.js";
@@ -509,8 +510,16 @@ function Studio({ id, add, remove }) {
           </aside>
         </div>
         <ReceivedPhoto blob={photo} clear={() => setPhoto(null)} />
+        {id === 1 && (
+          <p className="privacyNote">
+            <ShieldCheck />
+            <span>No app to install. Video streams directly to your computer.
+              Photos and recordings stay in your browser unless you save them.</span>
+          </p>
+        )}
         <footer>
           <span> XVO CAM / WEBRTC </span>
+          <a href="/privacy" target="_blank" rel="noreferrer">Terms &amp; Privacy</a>
           <span>Video only · Recording optional</span>
         </footer>
       </main>
@@ -569,5 +578,5 @@ function Workspace() {
   ));
 }
 createRoot(document.getElementById("root")).render(
-  location.pathname === "/phone" ? <Phone /> : <Workspace />,
+  location.pathname === "/privacy" ? <PrivacyPage /> : location.pathname === "/phone" ? <Phone /> : <Workspace />,
 );

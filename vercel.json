@@ -3,6 +3,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
+    { "source": "/privacy", "destination": "/index.html" },
     {
       "source": "/phone",
       "destination": "/index.html"

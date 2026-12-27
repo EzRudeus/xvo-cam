@@ -1,0 +1,41 @@
+.privacyPage {
+  width: min(720px, 90%);
+  margin: auto;
+  padding: 36px 0 80px;
+}
+.privacyPage nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 22px 0;
+  margin-bottom: 36px;
+  border-bottom: 1px solid var(--line);
+}
+.policy small { color: var(--lime); }
+.policy h1 { margin: 8px 0 18px; line-height: 1.15; }
+.policy h2 { margin: 36px 0 18px; font-size: 24px; scroll-margin-top: 20px; }
+.policy h3 { margin-top: 22px; }
+.policy p { color: #c5c8d3; line-height: 1.65; margin: 8px 0 16px; }
+.policy .summary { color: #edf3e8; padding-left: 18px; border-left: 2px solid var(--lime); }
+.privacyNote {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0;
+  font-size: 14px;
+  color: #c5c8d3;
+}
+.privacyNote svg { color: var(--lime); flex: none; }
+.phonePrivacy { margin-top: 14px; }
+.phonePrivacy > button {
+  display: block;
+  color: var(--lime);
+  background: transparent;
+  padding: 0;
+  border: none;
+  font-size: 14px;
+  width: auto;
+}
+.phonePrivacy dialog { width: min(94%, 680px); }
+.phonePrivacy dialog > button { width: auto; position: sticky; top: 0; display: block; margin-left: auto; }
+footer { flex-wrap: wrap; }
