@@ -22,39 +22,10 @@ const sizes = {
   Motion: -1,
 };
 function Graphs({ connection }) {
-  const [history, set] = useState([]);
+  const [history, set] = useState(connection.session.history || []);
   useEffect(() => {
-    let prev,
-      stopped = false;
-    const timer = setInterval(async () => {
-      try {
-        const stats = await connection.stats();
-        let video, route;
-        stats.forEach((r) => {
-          if (r.type === "inbound-rtp" && r.kind === "video") video = r;
-          if (r.type === "transport")
-            route = stats.get(r.selectedCandidatePairId);
-        });
-        if (!video || stopped) return;
-        if (
-          prev &&
-          prev.ssrc === video.ssrc &&
-          video.timestamp > prev.timestamp
-        ) {
-          const dt = (video.timestamp - prev.timestamp) / 1000;
-          const fps = (video.framesDecoded - prev.framesDecoded) / dt;
-          const mbps =
-            ((video.bytesReceived - prev.bytesReceived) * 8) / 1e6 / dt;
-          const ms = route?.currentRoundTripTime * 1000;
-          set((old) => [...old.slice(-39), [fps, mbps, video.frameHeight, ms]]);
-        }
-        prev = video;
-      } catch {}
-    }, 1000);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-    };
+    connection.session.graph = set;
+    return () => { connection.session.graph = null; };
   }, [connection]);
   const [fps, , , ms] = history.at(-1) || [];
   return (
@@ -98,8 +69,9 @@ function Graphs({ connection }) {
   );
 }
 
-export function Desk({ connection, cam, pop, paused, saveClip }) {
+export const Desk = React.memo(function Desk({ connection, cam, pop, paused, saveClip }) {
   const [options, setOptions] = useState(connection.session.options);
+  const [expanded, expand] = useState(false);
   const [lost, recover] = useState(false),
     [low, latency] = useState(true);
   const [fx, setFx] = useState(neutral),
@@ -311,7 +283,7 @@ export function Desk({ connection, cam, pop, paused, saveClip }) {
         </fieldset>
       </details>
       {note && <small role="status">{note}</small>}
-      <details>
+      <details onToggle={event => expand(event.currentTarget.open)}>
         <summary>Connection</summary>
         <label>
           <input
@@ -324,8 +296,8 @@ export function Desk({ connection, cam, pop, paused, saveClip }) {
           />{" "}
           Low latency where supported
         </label>
-        {!paused && <Graphs connection={connection} />}
+        {expanded && !paused && <Graphs connection={connection} />}
       </details>
     </section>
   );
-}
+});

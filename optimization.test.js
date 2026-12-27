@@ -1,0 +1,168 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { streamSample, observeStream } from "./src/performance.js";
+import { monitor } from "./src/quality.js";
+import { processVideo } from "./src/effects.js";
+
+const inbound = (n) => ({
+  type: "inbound-rtp",
+  kind: "video",
+  ssrc: 1,
+  timestamp: n * 1000,
+  framesDecoded: n * 60,
+  bytesReceived: n * 1000000,
+  frameHeight: 2160,
+});
+test("shared samples handle discontinuities and retain units", () => {
+  assert.deepEqual(
+    streamSample(inbound(2), inbound(1), { currentRoundTripTime: 0.012 }),
+    [60, 8, 2160, 12],
+  );
+  assert.equal(streamSample(inbound(2), inbound(2)), null);
+  assert.equal(streamSample(inbound(2), { ...inbound(1), ssrc: 3 }), null);
+});
+
+test("one receiver poll serves both readouts and keeps 40 recent samples", async (t) => {
+  let tick,
+    polls = 0,
+    reports = 0;
+  t.mock.method(globalThis, "setInterval", (fn) => {
+    tick = fn;
+    return 0;
+  });
+  const connection = {
+    session: {},
+    stats: async () => new Map([[1, inbound(++polls)]]),
+  };
+  const stop = observeStream({}, connection, () => reports++);
+  for (let i = 0; i < 50; i++) await tick();
+  stop();
+  await tick();
+  assert.equal(polls, 50);
+  assert.equal(reports, 50);
+  assert.equal(connection.session.history.length, 40);
+  assert.equal(connection.session.history.at(-1)[0], 60);
+});
+
+test("unchanged camera readouts still drive adaptation and late reports are ignored", async (t) => {
+  let tick,
+    updates = 0,
+    samples = 0,
+    calls = 0;
+  t.mock.method(globalThis, "setInterval", (fn) => {
+    tick = fn;
+    return 0;
+  });
+  const peer = {
+    getStats: async () =>
+      new Map([
+        [
+          1,
+          {
+            type: "outbound-rtp",
+            frameWidth: 1920,
+            frameHeight: 1080,
+            framesPerSecond: 60,
+            timestamp: ++calls * 1000,
+          },
+        ],
+      ]),
+  };
+  const stop = monitor(
+    peer,
+    () => null,
+    () => updates++,
+    () => samples++,
+  );
+  await tick();
+  await tick();
+  const late = tick();
+  const overlap = tick();
+  stop();
+  await Promise.all([late, overlap]);
+  assert.equal(calls, 3);
+  assert.equal(updates, 1);
+  assert.equal(samples, 2);
+});
+
+test("effects skip excess frames, reuse masks and cancel callbacks on close", async (t) => {
+  let tick,
+    canceled = 0,
+    allocations = 0,
+    draws = 0,
+    stops = 0;
+  const video = {
+    videoWidth: 1920,
+    videoHeight: 1080,
+    readyState: 4,
+    play: async () => {},
+    requestVideoFrameCallback(fn) {
+      tick = fn;
+      return 123;
+    },
+    cancelVideoFrameCallback(id) {
+      assert.equal(id, 123);
+      canceled++;
+    },
+  };
+  const document = {
+    createElement(tag) {
+      if (tag === "video") return video;
+      return {
+        captureStream: () => ({
+          getTracks: () => [
+            {
+              stop() {
+                stops++;
+              },
+            },
+          ],
+        }),
+        getContext() {
+          return {
+            canvas: this,
+            clearRect() {},
+            drawImage(img) {
+              if (img === video && this.canvas.width === 1920) draws++;
+            },
+            createImageData(width, height) {
+              allocations++;
+              return {
+                width,
+                height,
+                data: new Uint8ClampedArray(width * height * 4),
+              };
+            },
+            putImageData() {},
+          };
+        },
+      };
+    },
+  };
+  globalThis.document = document;
+  t.after(() => delete globalThis.document);
+  const models = {
+    segment: {
+      segmentForVideo(_, now, cb) {
+        cb({
+          confidenceMasks: [
+            { width: 2, height: 2, getAsFloat32Array: () => [1, 1, 1, 1] },
+          ],
+        });
+      },
+    },
+  };
+  const processor = processVideo(
+    {},
+    { current: { look: "Natural", bg: "Blur" } },
+    models,
+    assert.fail,
+  );
+  await Promise.resolve();
+  for (let i = 0; i < 60; i++) tick((i * 1000) / 60);
+  assert.equal(draws, 30);
+  assert.equal(allocations, 1);
+  processor.close();
+  assert.equal(canceled, 1);
+  assert.equal(stops, 1);
+});

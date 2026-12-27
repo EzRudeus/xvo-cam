@@ -62,7 +62,20 @@ export function processVideo(stream, options, models, fail) {
     sample = surface(256, 144),
     mask = surface(256, 144);
   const result = out.canvas.captureStream(30);
-  let last = 0,
+  // Keep the effects cadence independent of the display refresh rate.
+  const byVideo = typeof video.requestVideoFrameCallback === "function";
+  const schedule = () =>
+    byVideo
+      ? video.requestVideoFrameCallback(render)
+      : requestAnimationFrame(render);
+  const cancel = () => {
+    if (frame == null) return;
+    if (byVideo) video.cancelVideoFrameCallback(frame);
+    else cancelAnimationFrame(frame);
+    frame = null;
+  };
+  let alpha, backdrop;
+  let due = 0,
     detected = -1000,
     cx = 0.5,
     cy = 0.5,
@@ -70,13 +83,15 @@ export function processVideo(stream, options, models, fail) {
     brightness = 1,
     frame,
     closed = false;
-  function render(now) {
+  function render(now, metadata) {
     if (closed) return;
     const settings = options.current;
     if (!settings.auto) brightness = 1;
-    frame = requestAnimationFrame(render);
-    if (video.readyState < 2 || now - last < 32) return;
-    last = now;
+    frame = schedule();
+    const time = metadata?.expectedDisplayTime ?? now;
+    if (video.readyState < 2 || time + 1 < due) return;
+    const period = 1000 / 30;
+    due = time - due >= period ? time + period : due + period;
     try {
       const w = video.videoWidth,
         h = video.videoHeight;
@@ -119,9 +134,11 @@ export function processVideo(stream, options, models, fail) {
         models?.segment?.segmentForVideo(sample.canvas, now, (r) => {
           const m = r.confidenceMasks[0],
             values = m.getAsFloat32Array();
-          mask.canvas.width = m.width;
-          mask.canvas.height = m.height;
-          const alpha = mask.createImageData(m.width, m.height);
+          if (!alpha || alpha.width !== m.width || alpha.height !== m.height) {
+            mask.canvas.width = m.width;
+            mask.canvas.height = m.height;
+            alpha = mask.createImageData(m.width, m.height);
+          }
           for (let i = 0; i < values.length; i++)
             alpha.data[i * 4 + 3] = 255 * (values[i] - 0.25) * 2;
           mask.putImageData(alpha, 0, 0);
@@ -132,15 +149,14 @@ export function processVideo(stream, options, models, fail) {
       const draw = (img) =>
         out.drawImage(img, -x * W * zoom, -y * H * zoom, W * zoom, H * zoom);
       out.clearRect(0, 0, W, H);
-      out.filter = [
-        looks[settings.look],
-        "brightness(" + brightness + ")",
-        "saturate(" + (1 + settings.tone / 100) + ")",
-        "sepia(" + Math.max(0, settings.tone / 250) + ")",
-        "blur(" + settings.soft + "px)",
-      ]
-        .join(" ")
-        .trim();
+      const filters = [];
+      if (looks[settings.look]) filters.push(looks[settings.look]);
+      if (settings.auto) filters.push("brightness(" + brightness + ")");
+      if (settings.tone)
+        filters.push("saturate(" + (1 + settings.tone / 100) + ")");
+      if (settings.tone > 0) filters.push("sepia(" + settings.tone / 250 + ")");
+      if (settings.soft) filters.push("blur(" + settings.soft + "px)");
+      if (filters.length) out.filter = filters.join(" ");
       draw(video);
       out.filter = "none";
       if (models?.segment) {
@@ -148,9 +164,20 @@ export function processVideo(stream, options, models, fail) {
         draw(mask.canvas);
         out.globalCompositeOperation = "destination-over";
         if (settings.bg === "Blur") {
-          out.filter = "blur(18px)";
-          out.drawImage(video, -32, -32, W + 64, H + 64);
-          out.filter = "none";
+          // Only the intentionally blurred background needs a smaller surface.
+          const bw = Math.ceil(W / 4),
+            bh = Math.ceil(H / 4);
+          if (
+            !backdrop ||
+            backdrop.canvas.width !== bw ||
+            backdrop.canvas.height !== bh
+          ) {
+            backdrop = surface(bw, bh);
+            backdrop.filter = "blur(4.5px)";
+          }
+          backdrop.clearRect(0, 0, bw, bh);
+          backdrop.drawImage(video, -8, -8, bw + 16, bh + 16);
+          out.drawImage(backdrop.canvas, 0, 0, W, H);
         } else {
           out.fillStyle = "#00ff00";
           out.fillRect(0, 0, W, H);
@@ -158,14 +185,14 @@ export function processVideo(stream, options, models, fail) {
         out.globalCompositeOperation = "source-over";
       }
     } catch (e) {
-      cancelAnimationFrame(frame);
+      cancel();
       fail(e);
     }
   }
   video
     .play()
     .then(() => {
-      if (!closed) frame = requestAnimationFrame(render);
+      if (!closed) frame = schedule();
     })
     .catch((e) => {
       if (!closed) fail(e);
@@ -174,7 +201,7 @@ export function processVideo(stream, options, models, fail) {
     stream: result,
     close() {
       closed = true;
-      cancelAnimationFrame(frame);
+      cancel();
       video.srcObject = null;
       result.getTracks().forEach((t) => t.stop());
     },

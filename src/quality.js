@@ -138,16 +138,21 @@ export function describe(w, h, fps) {
   );
 }
 export function monitor(peer, track, update, report) {
-  let prev;
+  let prev, previousCapture, previousSent;
+  let pending = false,
+    closed = false;
   const timer = setInterval(async () => {
+    if (pending || closed) return;
+    pending = true;
     try {
       const stats = await peer.getStats();
+      if (closed) return;
       const s = track()?.getSettings();
       for (const r of stats.values()) {
         if (r.type !== "outbound-rtp" || !r.frameWidth) continue;
         const fps =
           r.framesPerSecond ??
-          (prev && r.timestamp > prev.timestamp
+          (prev && prev.ssrc === r.ssrc && r.timestamp > prev.timestamp
             ? ((r.framesEncoded - prev.framesEncoded) * 1000) /
               (r.timestamp - prev.timestamp)
             : null);
@@ -169,16 +174,24 @@ export function monitor(peer, track, update, report) {
             bitrate,
             r.qualityLimitationReason,
           );
-        update({
-          capture: describe(s?.width, s?.height, cameraFps),
-          sent: describe(r.frameWidth, r.frameHeight, fps),
-        });
+        const capture = describe(s?.width, s?.height, cameraFps);
+        const sent = describe(r.frameWidth, r.frameHeight, fps);
+        if (capture !== previousCapture || sent !== previousSent) {
+          previousCapture = capture;
+          previousSent = sent;
+          update({ capture, sent });
+        }
       }
     } catch {
       /* Stats can disappear while switching cameras. */
+    } finally {
+      pending = false;
     }
   }, 1000);
-  return () => clearInterval(timer);
+  return () => {
+    closed = true;
+    clearInterval(timer);
+  };
 }
 const limit = 64 * 1024 * 1024;
 export function listenPhotos(peer, receive) {

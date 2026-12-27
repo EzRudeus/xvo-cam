@@ -15,6 +15,23 @@ export function bufferTime(now, prev) {
   const delta = now.jitterBufferDelay - prev.jitterBufferDelay;
   return frames > 0 && delta >= 0 ? Math.round((1000 * delta) / frames) : null;
 }
+export function streamSample(video, last, route) {
+  if (
+    !video ||
+    !last ||
+    video.ssrc !== last.ssrc ||
+    !(video.timestamp > last.timestamp)
+  )
+    return null;
+  const dt = (video.timestamp - last.timestamp) / 1000;
+  return [
+    (video.framesDecoded - last.framesDecoded) / dt,
+    ((video.bytesReceived - last.bytesReceived) * 8) / 1e6 / dt,
+    video.frameHeight,
+    route?.currentRoundTripTime * 1000,
+  ];
+}
+
 export function observeStream(video, connection, report) {
   let closed = false,
     last,
@@ -33,7 +50,7 @@ export function observeStream(video, connection, report) {
   if (video.requestVideoFrameCallback)
     callback = video.requestVideoFrameCallback(onFrame);
   const timer = setInterval(async () => {
-    if (pending) return;
+    if (pending || closed) return;
     pending = true;
     const delay = median(delays),
       playout = median(received);
@@ -49,13 +66,13 @@ export function observeStream(video, connection, report) {
           route = stats.get(r.selectedCandidatePairId);
       }
       const buffer = videoStats ? bufferTime(videoStats, last) : null;
-      const fps =
-        last && videoStats && videoStats.ssrc === last.ssrc
-          ? Math.round(
-              ((videoStats.framesDecoded - last.framesDecoded) * 1000) /
-                (videoStats.timestamp - last.timestamp),
-            )
-          : null;
+      const sample = streamSample(videoStats, last, route);
+      if (sample) {
+        const session = connection.session;
+        session.history = [...(session.history || []).slice(-39), sample];
+        session.graph?.(session.history);
+      }
+      const fps = Math.round(sample?.[0]);
       last = videoStats;
       const ms = (n) => (Number.isFinite(n) ? n + " ms" : "—");
       report(
@@ -72,7 +89,7 @@ export function observeStream(video, connection, report) {
     } finally {
       pending = false;
     }
-  }, 1500);
+  }, 1000);
   return () => {
     closed = true;
     clearInterval(timer);

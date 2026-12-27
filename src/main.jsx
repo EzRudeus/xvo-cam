@@ -81,10 +81,10 @@ function Studio({ id, add, remove }) {
     () => () => urls.current.forEach((url) => URL.revokeObjectURL(url)),
     [],
   );
-  function saveClip(clip) {
+  const saveClip = React.useCallback((clip) => {
     urls.current.add(clip.url);
     saveClips((old) => [...old, clip]);
-  }
+  }, []);
   const [ratio, aspect] = useState("");
   const [fold, collapse] = useState(false);
   const [grid, setGrid] = useState(false);
