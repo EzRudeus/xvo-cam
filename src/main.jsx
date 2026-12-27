@@ -372,8 +372,8 @@ function Studio({ id, add, remove }) {
                     </div>
                     <h2>Connect your phone</h2>
                     <p>
-                      Connect both devices to the same Wi-Fi, then scan the code
-                      with your phone.
+                      Connect your phone and computer to the same Wi-Fi network.
+                      Click “Show QR code” and scan it with your phone’s camera.
                     </p>
                     <button className="primary" onClick={pairNow}>
                       <QrCode />
