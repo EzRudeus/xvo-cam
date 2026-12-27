@@ -105,12 +105,25 @@ test("busy camera gets one lower-resolution retry and denied permissions never r
 });
 
 test("highest quality prioritizes native dimensions with a soft 60 fps target", () => {
-  const mode = requestMode(0, { width: { max: 8192 }, height: { max: 6144 }, frameRate: { max: 120 } });
-  assert.deepEqual(mode, { width: { ideal: 8192 }, height: { ideal: 6144 }, resizeMode: { ideal: "none" }, frameRate: { ideal: 60 } });
+  const mode = requestMode(0, {
+    width: { max: 8192 },
+    height: { max: 6144 },
+    frameRate: { max: 120 },
+  });
+  assert.deepEqual(mode, {
+    width: { ideal: 8192 },
+    height: { ideal: 6144 },
+    resizeMode: { ideal: "none" },
+    frameRate: { ideal: 60 },
+  });
 });
 test("highest quality favors detail, while adaptive mode still favors motion", async () => {
   const params = { encodings: [{}] };
-  const sender = { track: {}, getParameters: () => params, setParameters: async () => {} };
+  const sender = {
+    track: {},
+    getParameters: () => params,
+    setParameters: async () => {},
+  };
   await tune(sender, 0);
   assert.equal(params.degradationPreference, "maintain-resolution");
   assert.equal(sender.track.contentHint, "detail");
@@ -135,10 +148,58 @@ test("all video presets request 60 fps without requiring it", () => {
 test("switching from saver to 4K clears encoder limits and scaling", async () => {
   const layer = { maxFramerate: 30, scaleResolutionDownBy: 2 };
   const params = { encodings: [layer] };
-  const sender = { track: {}, getParameters: () => params, setParameters: async () => {} };
+  const sender = {
+    track: {},
+    getParameters: () => params,
+    setParameters: async () => {},
+  };
   await tune(sender, 854);
   assert.equal(layer.maxBitrate, 3000000);
   await tune(sender, 3840);
   assert.deepEqual(layer, { scaleResolutionDownBy: 1 });
   assert.equal(params.degradationPreference, "maintain-resolution");
+});
+
+import { autoStep, adjust, ranges } from "./src/pro.js";
+test("Auto lowers quality on sustained congestion, then probes after recovery", () => {
+  let state = { streak: 0 };
+  for (let i = 0; i < 5; i++)
+    state = autoStep(-3, state.streak, 28, 60, "bandwidth");
+  assert.equal(state.next, undefined);
+  assert.equal(autoStep(-3, state.streak, 28, 60, "bandwidth").next, 2560);
+  assert.equal(autoStep(2560, 34, 60, 60, "none").next, -3);
+  assert.equal(autoStep(2560, 34, 60, 60, "cpu").next, undefined);
+  assert.equal(autoStep(-3, 34, 60, 60, "none").next, undefined);
+});
+test("manual controls validate ranges and preserve unrelated camera constraints", async () => {
+  let actual = { zoom: 1 },
+    applied;
+  const track = {
+    getSettings: () => actual,
+    getCapabilities: () => ({
+      zoom: { min: 1, max: 5, step: 0.1 },
+      focusDistance: { min: 0, max: 10 },
+      focusMode: ["continuous"],
+    }),
+    getConstraints: () => ({
+      width: { ideal: 3840 },
+      advanced: [{ exposureMode: "continuous" }],
+    }),
+    applyConstraints: async (c) => {
+      applied = c;
+      actual = c.advanced.at(-1);
+    },
+  };
+  assert.deepEqual(Object.keys(ranges(track)), ["zoom"]);
+  assert.equal(await adjust(track, "zoom", 99), false);
+  assert.equal(await adjust(track, "zoom", NaN), false);
+  assert.equal(await adjust(track, "deviceId", 2), false);
+  assert.equal(applied, undefined);
+  assert.equal(await adjust(track, "zoom", 2), true);
+  assert.equal(applied.width.ideal, 3840);
+  assert.equal(applied.advanced[0].exposureMode, "continuous");
+});
+test("battery mode deliberately trades resolution and frame rate for power", () => {
+  assert.equal(requestMode(-4).frameRate.max, 24);
+  assert.equal(requestMode(-4).height.ideal, 480);
 });

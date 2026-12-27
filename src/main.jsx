@@ -1,3 +1,4 @@
+import { Desk } from "./Desk.jsx";
 import { trackRotation } from "./camera.js";
 import { observeStream } from "./performance.js";
 import React, { useEffect, useRef, useState } from "react";
@@ -16,7 +17,6 @@ import {
   Expand,
   ArrowUpRight,
   Radio,
-
   Grid3X3,
   RotateCcw,
   Video,
@@ -43,7 +43,10 @@ const StandbyArt = React.memo(function StandbyArt() {
         </defs>
         <g fill="none" stroke="url(#spectrum)" strokeWidth="1">
           {Array.from({ length: 50 }, (_, i) => (
-            <path key={i} d={`M-30 ${180+i*6} C145 ${45+i*9} 130 ${528-i*3} 435 ${402+i*3} S740 ${75+i*10} 940 ${222+i*4}`} />
+            <path
+              key={i}
+              d={`M-30 ${180 + i * 6} C145 ${45 + i * 9} 130 ${528 - i * 3} 435 ${402 + i * 3} S740 ${75 + i * 10} 940 ${222 + i * 4}`}
+            />
           ))}
         </g>
       </svg>
@@ -71,7 +74,19 @@ function frame(v, turn, mirror, fill) {
       "deg)",
   });
 }
-function Studio() {
+function Studio({ id, add, remove }) {
+  const [clips, saveClips] = useState([]);
+  const urls = useRef(new Set());
+  useEffect(
+    () => () => urls.current.forEach((url) => URL.revokeObjectURL(url)),
+    [],
+  );
+  function saveClip(clip) {
+    urls.current.add(clip.url);
+    saveClips((old) => [...old, clip]);
+  }
+  const [ratio, aspect] = useState("");
+  const [fold, collapse] = useState(false);
   const [grid, setGrid] = useState(false);
   const [autoTurn, autoRotate] = useState(0);
   const [metrics, setMetrics] = useState("");
@@ -180,6 +195,7 @@ function Studio() {
   }, [live, paused]);
   function connect(stream, c) {
     session.current = c;
+    c.source = stream;
     c.session.rate = setRemote;
     setPhoto(null);
     c.session.photo = setPhoto;
@@ -200,7 +216,13 @@ function Studio() {
       pop.current.focus();
       return;
     }
-    const w = window.open("", "_blank", "popup,width=960,height=540");
+    const [rw, rh] = (ratio || "16 / 9").split(" / ").map(Number);
+    const height = Math.min(720, Math.round((960 * rh) / rw));
+    const w = window.open(
+      "",
+      "_blank",
+      "popup,width=" + Math.round((height * rw) / rh) + ",height=" + height,
+    );
     if (!w) {
       warn("Allow pop-ups for XVO Cam to open the video window.");
       return;
@@ -221,7 +243,9 @@ function Studio() {
   }
   function toggle() {
     session.current?.pause(!paused);
-    cam.current.srcObject.getVideoTracks().forEach((t) => (t.enabled = paused));
+    session.current.source
+      .getVideoTracks()
+      .forEach((t) => (t.enabled = paused));
     pause(!paused);
   }
   const pairNow = () => {
@@ -230,24 +254,37 @@ function Studio() {
   };
   return (
     <>
-      <header>
-        <div className="wrap">
-          <div className="brand">
-            <img width="32" src="/xvo.svg" alt="" />
-            XVO <span>Cam</span>
+      {id === 1 && (
+        <header>
+          <div className="wrap">
+            <div className="brand">
+              <img width="32" src="/xvo.svg" alt="" />
+              XVO <span>Cam</span>
+            </div>
+            <select
+              aria-label="Color theme"
+              className="theme"
+              onChange={(e) =>
+                (document.documentElement.dataset.theme = e.target.value)
+              }
+            >
+              <option value="">Lime</option>
+              <option value="ice">Ice</option>
+              <option value="peach">Peach</option>
+            </select>
+            <span className="secure">
+              <ShieldCheck /> No microphone
+            </span>
+            <button onClick={() => guide.current.showModal()}>
+              Sharing guide <ArrowUpRight />
+            </button>
           </div>
-          <span className="secure">
-            <ShieldCheck /> No microphone
-          </span>
-          <button onClick={() => guide.current.showModal()}>
-            Sharing guide <ArrowUpRight />
-          </button>
-        </div>
-      </header>
+        </header>
+      )}
       <main className="wrap">
         <div className="intro">
           <div>
-            <h1>Camera studio</h1>
+            <h1>{id === 1 ? "Camera studio" : "Camera " + id}</h1>
             <p>Use your phone as a wireless webcam.</p>
           </div>
           {!live ? (
@@ -263,9 +300,50 @@ function Studio() {
           )}
         </div>
         {error && <p role="alert">{error}</p>}
-        <div className="layout">
+        <nav className="rack">
+          {id === 1 && (
+            <button disabled={!add} onClick={add}>
+              + Add camera
+            </button>
+          )}
+          {id !== 1 && !live && <button onClick={remove}>Remove camera</button>}
+          <select
+            aria-label="Frame shape"
+            value={ratio}
+            onChange={(e) => aspect(e.target.value)}
+          >
+            <option value="">Fit preview</option>
+            {["16:9", "9:16", "4:3", "1:1"].map((r) => (
+              <option key={r} value={r.replace(":", " / ")}>
+                {r}
+              </option>
+            ))}
+          </select>
+          <button aria-expanded={!fold} onClick={() => collapse(!fold)}>
+            {fold ? "Show controls" : "Hide controls"}
+          </button>
+        </nav>
+        <div
+          className={
+            "layout" + (fold ? " wide" : "") + (live ? " streaming" : "")
+          }
+        >
           <section className="player">
-            <div className={"stage " + (live ? "active" : "")}>
+            <div
+              style={
+                ratio
+                  ? {
+                      aspectRatio: ratio,
+                      flex: "none",
+                      minHeight: 0,
+                      width: "100%",
+                      maxWidth: "min(100%, calc(70vh * " + ratio + "))",
+                      margin: "auto",
+                    }
+                  : {}
+              }
+              className={"stage " + (live ? "active" : "")}
+            >
               <video ref={cam} autoPlay playsInline muted hidden={!live} />
               {!live && (
                 <>
@@ -274,9 +352,29 @@ function Studio() {
                     <i /> Standby
                   </div>
                   <div className="center">
-                    <div className="optic" aria-hidden="true"><i /></div>
+                    <div
+                      className="optic"
+                      aria-hidden="true"
+                      onPointerMove={(e) => {
+                        const r = e.currentTarget.getBoundingClientRect();
+                        e.currentTarget.style.transform =
+                          "perspective(350px) rotateY(" +
+                          ((e.clientX - r.left) / r.width - 0.5) * 38 +
+                          "deg) rotateX(" +
+                          (0.5 - (e.clientY - r.top) / r.height) * 38 +
+                          "deg)";
+                      }}
+                      onPointerLeave={(e) =>
+                        (e.currentTarget.style.transform = "")
+                      }
+                    >
+                      <i />
+                    </div>
                     <h2>Connect your phone</h2>
-                    <p>Connect both devices to the same Wi-Fi, then scan the code with your phone.</p>
+                    <p>
+                      Connect both devices to the same Wi-Fi, then scan the code
+                      with your phone.
+                    </p>
                     <button className="primary" onClick={pairNow}>
                       <QrCode />
                       Show QR code
@@ -326,8 +424,34 @@ function Studio() {
                 </small>
               </div>
             )}
+            {clips.map((clip) => (
+              <div className="bar" key={clip.url}>
+                <a download={clip.name} href={clip.url}>
+                  Save recording
+                </a>
+                <small>{clip.name}</small>
+                <button
+                  onClick={() => {
+                    URL.revokeObjectURL(clip.url);
+                    urls.current.delete(clip.url);
+                    saveClips((old) => old.filter((v) => v !== clip));
+                  }}
+                >
+                  Dismiss
+                </button>
+              </div>
+            ))}
           </section>
-          <aside>
+          <aside style={fold ? { display: "none" } : undefined}>
+            {live && (
+              <Desk
+                saveClip={saveClip}
+                connection={session.current}
+                cam={cam}
+                pop={pop}
+                paused={paused}
+              />
+            )}
             <section>
               <h2>
                 <Video />
@@ -374,7 +498,8 @@ function Studio() {
                 Share video
               </h2>
               <p>
-                Select the output window in Discord, Meet or OBS. The grid stays in this preview.
+                Select the output window in Discord, Meet or OBS. The grid stays
+                in this preview.
               </p>
               <button disabled={!live} className="primary" onClick={open}>
                 <PictureInPicture2 />
@@ -385,8 +510,8 @@ function Studio() {
         </div>
         <ReceivedPhoto blob={photo} clear={() => setPhoto(null)} />
         <footer>
-          <span> XVO CAM  /  WEBRTC </span>
-          <span>Camera only · No recording</span>
+          <span> XVO CAM / WEBRTC </span>
+          <span>Video only · Recording optional</span>
         </footer>
       </main>
       {pair && <Pair accept={connect} cancel={() => setPair(false)} />}
@@ -424,6 +549,25 @@ function Studio() {
     </>
   );
 }
+function Workspace() {
+  const [ids, setIds] = useState([1]);
+  const next = useRef(2);
+  function add() {
+    const id = next.current++;
+    setIds((old) => [...old, id]);
+    requestAnimationFrame(() =>
+      document.querySelector("main.wrap:last-of-type")?.scrollIntoView(),
+    );
+  }
+  return ids.map((id) => (
+    <Studio
+      key={id}
+      id={id}
+      add={ids.length < 4 ? add : null}
+      remove={() => setIds((old) => old.filter((n) => n !== id))}
+    />
+  ));
+}
 createRoot(document.getElementById("root")).render(
-  location.pathname === "/phone" ? <Phone /> : <Studio />,
+  location.pathname === "/phone" ? <Phone /> : <Workspace />,
 );

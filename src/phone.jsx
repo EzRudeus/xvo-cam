@@ -1,5 +1,6 @@
-import { watchOrientation, adaptive, setColor, slowSamples } from "./camera.js";
-import { requestMode, lowerMode } from "./quality.js";
+import { adjust, ranges, proControls, autoStep } from "./pro.js";
+import { watchOrientation, adaptive, setColor } from "./camera.js";
+import { requestMode } from "./quality.js";
 import {
   capture,
   tune,
@@ -23,9 +24,9 @@ function link(sender, update, receive, fail, usb = false) {
     : new WebSocket(
         sender
           ? (location.protocol === "https:" ? "wss://" : "ws://") +
-              location.host +
-              "/join/" +
-              token
+            location.host +
+            "/join/" +
+            token
           : "ws://" + location.host + (usb ? "/pair-usb" : "/pair"),
       );
   const peer = new RTCPeerConnection({
@@ -33,7 +34,36 @@ function link(sender, update, receive, fail, usb = false) {
   });
   const photos = sender ? peer.createDataChannel("photo") : null;
   const session = { photo: null };
-  let unrotate;
+  let unrotate,
+    retry,
+    allowRemote = false,
+    recovering = false;
+  function publish() {
+    const track = local?.getVideoTracks()[0];
+    if (!track || closed) return;
+    const options = ranges(track);
+    update({ options });
+    send({ options: allowRemote ? options : null });
+  }
+  async function configure(key, value) {
+    if (changing || adjusting || paused || !local || closed) return;
+    adjusting = true;
+    update({ adjusting: true });
+    try {
+      const track = local.getVideoTracks()[0];
+      if (key === "reset") {
+        ev = 0;
+        await setColor(track, ev);
+      } else if (!(await adjust(track, key, value))) throw Error();
+      update({ note: "" });
+    } catch {
+      update({ note: "Camera could not apply that setting." });
+    } finally {
+      adjusting = false;
+      update({ adjusting: false });
+      publish();
+    }
+  }
   const adapt = adaptive(peer);
   let ev,
     slow = 0,
@@ -50,14 +80,13 @@ function link(sender, update, receive, fail, usb = false) {
           if (!paused && !closed && peer.connectionState === "connected") {
             send({ fps, cameraFps, bitrate, reason });
             if (changing || adjusting) return;
-            const next = automatic && lowerMode(mode);
-            if (next) {
-              slow = slowSamples(slow, fps);
-              if (slow >= 6) {
-                slow = 0;
-                void controls.change(next, true);
-              }
-            } else if (mode === -1 || mode === -2) adapt.check(fps, encodedWidth);
+            if (automatic) {
+              const step = autoStep(mode, slow, fps, cameraFps, reason);
+              slow = step.streak;
+              if (step.next !== undefined)
+                void controls.change(step.next, true);
+              else if (mode === -2) adapt.check(fps, encodedWidth);
+            } else if (mode === -1) adapt.check(fps, encodedWidth);
           }
         },
       )
@@ -71,6 +100,7 @@ function link(sender, update, receive, fail, usb = false) {
     if (closed) return;
     closed = true;
     unwatch();
+    clearTimeout(retry);
     unrotate?.();
     clearTimeout(timer);
     local?.getTracks().forEach((t) => t.stop());
@@ -90,14 +120,40 @@ function link(sender, update, receive, fail, usb = false) {
     if (e.candidate) send({ ice: e.candidate });
   };
   peer.onconnectionstatechange = () => {
-    if (peer.connectionState === "failed")
-      end("Video disconnected. Pair again.");
-    if (peer.connectionState === "disconnected") {
+    if (
+      ["failed", "disconnected"].includes(peer.connectionState) &&
+      !recovering
+    ) {
+      recovering = true;
+      update({ reconnecting: true });
+      session.recover?.(true);
       clearTimeout(timer);
-      timer = setTimeout(() => end("Connection lost. Pair again."), 8000);
+      timer = setTimeout(() => end("Connection lost. Pair again."), 30000);
+      const restart = async () => {
+        if (closed || !recovering) return;
+        try {
+          if (
+            sender &&
+            peer.signalingState === "stable" &&
+            ws.readyState === 1
+          ) {
+            await peer.setLocalDescription(
+              await peer.createOffer({ iceRestart: true }),
+            );
+            send({ sdp: peer.localDescription });
+          }
+        } catch {}
+        if (!closed && recovering) retry = setTimeout(restart, 6500);
+      };
+      if (sender) retry = setTimeout(restart, 1500);
     }
     if (peer.connectionState === "connected") {
+      recovering = false;
+      clearTimeout(retry);
       clearTimeout(timer);
+      session.recover?.(false);
+      update({ reconnecting: false });
+      if (sender) publish();
       if (sender && !unrotate) unrotate = watchOrientation(send);
       update({ live: true });
     }
@@ -126,6 +182,23 @@ function link(sender, update, receive, fail, usb = false) {
       .then(async () => {
         if (closed) return;
         const m = JSON.parse(e.data);
+        if (!sender && "options" in m) {
+          session.options = m.options;
+          session.refresh?.(m.options);
+          return;
+        }
+        if (sender && allowRemote && m.control && local) {
+          const { key, value } = m.control;
+          if (
+            key === "quality" &&
+            [-4, -3, -1, 0, 854, 1280, 1920, 2560, 3840].includes(value)
+          ) {
+            if (await controls.change(value)) update({ selected: value });
+          } else if (key === "reset" || Object.hasOwn(proControls, key)) {
+            await configure(key, value);
+          }
+          return;
+        }
         if (!sender && m.orientation) {
           session.orientation = m.orientation;
           session.onOrientation?.();
@@ -180,6 +253,21 @@ function link(sender, update, receive, fail, usb = false) {
   };
   const controls = {
     close,
+    configure,
+    allow(value) {
+      allowRemote = value;
+      publish();
+    },
+    control(key, value) {
+      send({ control: { key, value } });
+    },
+    latency(low) {
+      for (const r of peer.getReceivers()) {
+        try {
+          if ("jitterBufferTarget" in r) r.jitterBufferTarget = low ? 0 : null;
+        } catch {}
+      }
+    },
     stats: () => peer.getStats(),
     session,
     snap(v) {
@@ -221,13 +309,17 @@ function link(sender, update, receive, fail, usb = false) {
     },
     async change(next, fallback = false) {
       const track = local?.getVideoTracks()[0];
-      if (!track || paused || closed || changing) return false;
+      if (!track || paused || closed || changing || adjusting) return false;
       changing = true;
       update({ switching: true, note: "Changing quality…" });
       try {
         await track.applyConstraints({
           ...requestMode(next, track.getCapabilities?.() || {}),
-          facingMode: track.getConstraints().facingMode,
+          ...Object.fromEntries(
+            Object.entries(track.getConstraints()).filter(
+              ([key]) => key === "facingMode" || key === "deviceId",
+            ),
+          ),
         });
         if (!fallback) automatic = next === -3;
         slow = 0;
@@ -235,8 +327,9 @@ function link(sender, update, receive, fail, usb = false) {
         adapt.reset();
         update({ range: await setColor(track, ev) });
         await tune(peer.getSenders()[0], automatic ? -3 : mode);
+        publish();
         update({
-          note: fallback ? "Auto lowered the resolution for smoother motion." : "",
+          note: fallback ? "Auto adjusted the resolution." : "",
           switching: false,
         });
         return true;
@@ -288,7 +381,12 @@ function link(sender, update, receive, fail, usb = false) {
             return;
           }
           if (error.name === "NotAllowedError") throw error;
-          const previous = facingMode === "user" ? "environment" : "user";
+          const previous =
+            typeof facingMode === "object"
+              ? "environment"
+              : facingMode === "user"
+                ? "environment"
+                : "user";
           stream = await capture(previous, width);
           update({
             note: "Could not switch cameras. Restored the previous camera.",
@@ -311,6 +409,17 @@ function link(sender, update, receive, fail, usb = false) {
           return;
         }
         update({ range });
+        publish();
+        navigator.mediaDevices
+          .enumerateDevices?.()
+          .then((devices) => {
+            if (!closed)
+              update({
+                lenses: devices.filter((d) => d.kind === "videoinput"),
+                lens: stream.getVideoTracks()[0].getSettings().deviceId,
+              });
+          })
+          .catch(() => {});
         local = stream;
         receive(stream);
         const track = stream.getVideoTracks()[0];
@@ -463,6 +572,7 @@ export function Phone() {
     const c = link(
       true,
       (p) => {
+        if (p.selected != null) quality(p.selected);
         if (p.facing) toggle(p.facing === "environment");
         set((old) => ({ ...old, ...p }));
       },
@@ -521,11 +631,14 @@ export function Phone() {
                 : d.busy
                   ? "Connecting…"
                   : d.approved
-                    ? "Share video with your paired device. Photos are sent only when you tap the photo button. Keep this page visible. No microphone or GPS."
+                    ? "Share video with your paired device. The viewer can record it. Photos are sent only when you tap the photo button. Keep this page visible. No microphone or GPS."
                     : d.code
                       ? "Match this number on the other device and approve the phone."
                       : "Connecting to desktop…"}
           </p>
+          {d.reconnecting && (
+            <p role="status">Reconnecting… Keep this tab open.</p>
+          )}
           {!d.live && d.note && <p role="alert">{d.note}</p>}
           {d.code && !d.busy && <strong>{d.code}</strong>}
           <video ref={video} hidden={!d.busy} playsInline autoPlay muted />
@@ -600,6 +713,7 @@ export function Phone() {
                     quality(next);
                 }}
               >
+                <option value="-4">Battery saver · 480p / 24 fps</option>
                 <option value="-3">Auto · Up to 4K 60 fps</option>
                 <option value="3840">4K · Up to 60 fps</option>
                 <option value="2560">1440p · Up to 60 fps</option>
@@ -609,6 +723,39 @@ export function Phone() {
                 <option value="0">Native · Maximum detail</option>
                 <option value="-1">Motion · Highest available fps</option>
               </select>
+            )}
+            {d.live && (
+              <details className="pro">
+                <summary>Camera controls</summary>
+                <label>
+                  <input
+                    type="checkbox"
+                    onChange={(e) => conn.current.allow(e.target.checked)}
+                  />{" "}
+                  Allow paired PC to adjust camera
+                </label>
+                {d.lenses?.length > 1 && (
+                  <select
+                    aria-label="Camera lens"
+                    value={d.lens || ""}
+                    disabled={d.switching || d.paused || d.taking}
+                    onChange={(e) => {
+                      set((old) => ({ ...old, switching: true }));
+                      conn.current.share(
+                        { deviceId: { exact: e.target.value } },
+                        width,
+                      );
+                    }}
+                  >
+                    {d.lenses.map((l, i) => (
+                      <option key={l.deviceId} value={l.deviceId}>
+                        {l.label || "Lens " + (i + 1)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <Sliders options={d.options} change={conn.current.configure} />
+              </details>
             )}
             {d.approved && !d.busy && (
               <>
@@ -676,5 +823,32 @@ export function ReceivedPhoto({ blob, clear }) {
       </a>
       <button onClick={clear}>Dismiss</button>
     </section>
+  );
+}
+
+export function Sliders({ options, change }) {
+  return (
+    <>
+      {Object.entries(proControls).map(([key, [name]]) => {
+        const range = options?.[key];
+        if (!range || !Number.isFinite(range.value)) return null;
+        return (
+          <label key={key}>
+            {name} · {Number(range.value.toFixed(3))}
+            <input
+              type="range"
+              key={range.value}
+              min={range.min}
+              max={range.max}
+              step={range.step}
+              defaultValue={range.value}
+              onPointerUp={(e) => change(key, e.target.valueAsNumber)}
+              onKeyUp={(e) => change(key, e.target.valueAsNumber)}
+            />
+          </label>
+        );
+      })}
+      <button onClick={() => change("reset")}>Auto camera settings</button>
+    </>
   );
 }

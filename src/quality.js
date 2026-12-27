@@ -1,5 +1,11 @@
 // Quality targets are requests. Always report the negotiated dimensions separately.
 export function requestMode(width, cap = {}) {
+  if (width === -4)
+    return {
+      width: { ideal: 854 },
+      height: { ideal: 480 },
+      frameRate: { ideal: 24, max: 24 },
+    };
   // Keep native sensor detail available separately from the video presets.
   if (width === 0) {
     return {
@@ -12,7 +18,7 @@ export function requestMode(width, cap = {}) {
   const target = width === -3 ? 3840 : width < 0 ? 1280 : width;
   return {
     width: { ideal: target },
-    height: { ideal: Math.round(target * 9 / 16) },
+    height: { ideal: Math.round((target * 9) / 16) },
     frameRate: { ideal: width === -1 ? cap.frameRate?.max || 120 : 60 },
   };
 }
@@ -51,7 +57,12 @@ async function openCamera(facingMode, width) {
   const open = (constraints) =>
     navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { facingMode: { ideal: facingMode }, ...constraints },
+      video: {
+        ...(typeof facingMode === "object"
+          ? facingMode
+          : { facingMode: { ideal: facingMode } }),
+        ...constraints,
+      },
     });
   let stream;
   try {
@@ -80,7 +91,9 @@ async function openCamera(facingMode, width) {
       const caps = track.getCapabilities();
       await track.applyConstraints({
         ...requestMode(width, caps),
-        facingMode: { ideal: facingMode },
+        ...(typeof facingMode === "object"
+          ? facingMode
+          : { facingMode: { ideal: facingMode } }),
       });
     } catch {
       /* Keep the working mode on devices with incompatible maxima. */
@@ -103,7 +116,8 @@ export async function tune(sender, mode) {
       // Avoid carrying a low ceiling into a higher quality mode.
       // WebRTC estimates usable bandwidth and controls the actual bitrate.
       delete layer.maxFramerate;
-      if (mode === 854) layer.maxBitrate = 3000000;
+      if (mode === -4) layer.maxBitrate = 1000000;
+      else if (mode === 854) layer.maxBitrate = 3000000;
       else delete layer.maxBitrate;
     }
     await sender.setParameters(params);
