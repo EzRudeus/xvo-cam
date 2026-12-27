@@ -17,6 +17,8 @@ import {
   ArrowUpRight,
   Radio,
   ScanLine,
+  Grid3X3,
+  RotateCcw,
   Video,
   PictureInPicture2,
   X,
@@ -47,6 +49,7 @@ function frame(v, turn, mirror, fill) {
   });
 }
 function Studio() {
+  const [grid, setGrid] = useState(false);
   const [autoTurn, autoRotate] = useState(0);
   const [metrics, setMetrics] = useState("");
   const [remote, setRemote] = useState("");
@@ -222,7 +225,7 @@ function Studio() {
         <div className="intro">
           <div>
             <h1>Camera studio</h1>
-            <p>Stream your phone camera to this device.</p>
+            <p>Use your phone as a wireless webcam.</p>
           </div>
           {!live ? (
             <button className="primary" onClick={pairNow}>
@@ -252,14 +255,15 @@ function Studio() {
                       <Camera />
                     </div>
                     <h2>Connect your phone</h2>
-                    <p>Scan a QR code to start your preview.</p>
-                    <button onClick={pairNow}>
+                    <p>Join the same Wi-Fi, then scan with your phone’s camera.</p>
+                    <button className="primary" onClick={pairNow}>
                       <Smartphone />
                       Show QR code
                     </button>
                   </div>
                 </>
               )}
+              {grid && !paused && <div className="thirds" aria-hidden="true" />}
               {paused && <div className="paused">Video paused</div>}
             </div>
             <div className="bar">
@@ -281,8 +285,8 @@ function Studio() {
                 aria-label="Fullscreen"
                 title="Fullscreen"
                 onClick={() =>
-                  cam.current.parentNode
-                    .requestFullscreen()
+                  Promise.resolve()
+                    .then(() => cam.current.parentNode.requestFullscreen())
                     .catch(() =>
                       warn("Use the output window for a larger preview."),
                     )
@@ -307,9 +311,24 @@ function Studio() {
               <h2>
                 <Video />
                 Framing
+                <button
+                  className="reset"
+                  aria-label="Reset framing"
+                  title="Reset framing"
+                  disabled={!grid && !turn && !mirror && !fill}
+                  onClick={() => {
+                    rotate(0);
+                    flip(false);
+                    crop(false);
+                    setGrid(false);
+                  }}
+                >
+                  <RotateCcw />
+                </button>
               </h2>
               {[
                 [FlipHorizontal2, "Mirror", mirror, () => flip(!mirror)],
+                [Grid3X3, "Preview grid", grid, () => setGrid(!grid)],
                 [Expand, "Fill frame", fill, () => crop(!fill)],
               ].map(([Icon, name, on, action]) => (
                 <button
@@ -334,8 +353,7 @@ function Studio() {
                 Share video
               </h2>
               <p>
-                Open a clean feed, then select that window in Discord, Meet or
-                OBS.
+                Select the output window in Discord, Meet or OBS. The grid stays in this preview.
               </p>
               <button disabled={!live} className="primary" onClick={open}>
                 <PictureInPicture2 />

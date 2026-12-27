@@ -538,3 +538,51 @@ summary {
     margin: 0;
   }
 }
+
+/* The composition guides belong to the studio, never the output window. */
+.thirds {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to right, transparent calc(100% - 1px), #ffffff65 0) 0 0 / calc(100% / 3) 100%,
+    linear-gradient(to bottom, transparent calc(100% - 1px), #ffffff65 0) 0 0 / 100% calc(100% / 3);
+  filter: drop-shadow(0 1px 1px #0007);
+}
+.stage:not(.active) .thirds {
+  opacity: .32;
+  mask-image: radial-gradient(ellipse, transparent 32%, black 80%);
+}
+.stage:not(.active) {
+  background:
+    radial-gradient(ellipse at 50% 40%, #aaff6920, transparent 63%),
+    radial-gradient(#343d3a 1px, transparent 1px) center / 18px 18px,
+    #0c1011;
+}
+.center, .tag {
+  z-index: 1;
+}
+.center p {
+  max-width: 34ch;
+  margin-inline: auto;
+  text-wrap: balance;
+}
+.center .primary {
+  min-height: 46px;
+  padding-inline: 24px;
+}
+.reset svg {
+  color: #ccd3da;
+}
+.row[aria-pressed="true"] svg {
+  color: var(--lime);
+}
+button:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 3px;
+}
+@media (max-width: 600px) {
+  .stage {
+    aspect-ratio: auto;
+  }
+}
