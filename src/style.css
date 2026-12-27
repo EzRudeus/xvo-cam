@@ -209,7 +209,7 @@ h2 button {
 }
 .row[aria-pressed="true"] i:after {
   background: #122015;
-  margin-left: auto;
+  transform: translateX(14px);
 }
 .row svg {
   color: var(--muted);
@@ -275,30 +275,6 @@ summary {
 .center p {
   font-size: 14px;
   margin: 6px 0 20px;
-}
-.lens {
-  display: grid;
-  place-items: center;
-  margin: 0 auto 22px;
-  width: 88px;
-  height: 88px;
-  border-radius: 26px;
-  background: #1b251b;
-  border: 1px solid #374934;
-  box-shadow: 0 0 0 9px #bcf76a07;
-}
-.lens svg {
-  grid-area: 1/1;
-  width: 57px;
-  height: 57px;
-  color: var(--lime);
-  stroke-width: 1.1;
-}
-.lens svg + svg {
-  width: 27px;
-  height: 27px;
-  background: #1b251b;
-  stroke-width: 1.7;
 }
 .bar {
   padding: 12px 16px;

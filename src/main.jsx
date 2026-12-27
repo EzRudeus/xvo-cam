@@ -3,7 +3,7 @@ import { observeStream } from "./performance.js";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Camera,
+  QrCode,
   Smartphone,
   ShieldCheck,
   MonitorUp,
@@ -16,7 +16,7 @@ import {
   Expand,
   ArrowUpRight,
   Radio,
-  ScanLine,
+
   Grid3X3,
   RotateCcw,
   Video,
@@ -28,6 +28,29 @@ import "@fontsource/space-grotesk/400.css";
 import "@fontsource/space-grotesk/600.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "./style.css";
+import "./studio.css";
+
+const StandbyArt = React.memo(function StandbyArt() {
+  return (
+    <div className="scenery" aria-hidden="true">
+      <svg viewBox="0 0 900 460" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="spectrum">
+            <stop stopColor="#9582ff" />
+            <stop offset=".5" stopColor="#6273ff" stopOpacity=".12" />
+            <stop offset="1" stopColor="#82baff" />
+          </linearGradient>
+        </defs>
+        <g fill="none" stroke="url(#spectrum)" strokeWidth="1">
+          {Array.from({ length: 50 }, (_, i) => (
+            <path key={i} d={`M-30 ${180+i*6} C145 ${45+i*9} 130 ${528-i*3} 435 ${402+i*3} S740 ${75+i*10} 940 ${222+i*4}`} />
+          ))}
+        </g>
+      </svg>
+      <span>UP TO 4K / 60 FPS</span>
+    </div>
+  );
+});
 
 function frame(v, turn, mirror, fill) {
   if (!v) return;
@@ -228,7 +251,7 @@ function Studio() {
             <p>Use your phone as a wireless webcam.</p>
           </div>
           {!live ? (
-            <button className="primary" onClick={pairNow}>
+            <button className="pairShortcut" onClick={pairNow}>
               <Smartphone />
               Pair phone
             </button>
@@ -246,18 +269,16 @@ function Studio() {
               <video ref={cam} autoPlay playsInline muted hidden={!live} />
               {!live && (
                 <>
+                  <StandbyArt />
                   <div className="tag">
                     <i /> Standby
                   </div>
                   <div className="center">
-                    <div className="lens">
-                      <ScanLine />
-                      <Camera />
-                    </div>
+                    <div className="optic" aria-hidden="true"><i /></div>
                     <h2>Connect your phone</h2>
-                    <p>Join the same Wi-Fi, then scan with your phone’s camera.</p>
+                    <p>Connect both devices to the same Wi-Fi, then scan the code with your phone.</p>
                     <button className="primary" onClick={pairNow}>
-                      <Smartphone />
+                      <QrCode />
                       Show QR code
                     </button>
                   </div>
@@ -364,7 +385,7 @@ function Studio() {
         </div>
         <ReceivedPhoto blob={photo} clear={() => setPhoto(null)} />
         <footer>
-          <span> XVO CAM / WEBRTC </span>
+          <span> XVO CAM  /  WEBRTC </span>
           <span>Camera only · No recording</span>
         </footer>
       </main>
