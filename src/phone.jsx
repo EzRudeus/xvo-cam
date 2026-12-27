@@ -1,5 +1,5 @@
 import { watchOrientation, adaptive, setColor, slowSamples } from "./camera.js";
-import { requestMode } from "./quality.js";
+import { requestMode, lowerMode } from "./quality.js";
 import {
   capture,
   tune,
@@ -50,13 +50,14 @@ function link(sender, update, receive, fail, usb = false) {
           if (!paused && !closed && peer.connectionState === "connected") {
             send({ fps, cameraFps, bitrate, reason });
             if (changing || adjusting) return;
-            if (automatic && mode === -3) {
+            const next = automatic && lowerMode(mode);
+            if (next) {
               slow = slowSamples(slow, fps);
               if (slow >= 6) {
                 slow = 0;
-                void controls.change(-2, true);
+                void controls.change(next, true);
               }
-            } else adapt.check(fps, encodedWidth);
+            } else if (mode === -1 || mode === -2) adapt.check(fps, encodedWidth);
           }
         },
       )
@@ -159,7 +160,7 @@ function link(sender, update, receive, fail, usb = false) {
           await peer.setRemoteDescription(m.sdp);
           for (const candidate of candidates.splice(0))
             await peer.addIceCandidate(candidate);
-          if (sender) await tune(peer.getSenders()[0], mode);
+          if (sender) await tune(peer.getSenders()[0], automatic ? -3 : mode);
           if (!sender) {
             await peer.setLocalDescription(await peer.createAnswer());
             send({ sdp: peer.localDescription });
@@ -233,9 +234,9 @@ function link(sender, update, receive, fail, usb = false) {
         mode = next;
         adapt.reset();
         update({ range: await setColor(track, ev) });
-        await tune(peer.getSenders()[0], mode);
+        await tune(peer.getSenders()[0], automatic ? -3 : mode);
         update({
-          note: fallback ? "Auto switched to 720p for smoother motion." : "",
+          note: fallback ? "Auto lowered the resolution for smoother motion." : "",
           switching: false,
         });
         return true;
@@ -599,14 +600,14 @@ export function Phone() {
                     quality(next);
                 }}
               >
-                <option value="-3">Auto · 1080p with 720p fallback</option>
-                <option value="-2">Smooth · 720p at 30 fps</option>
-                <option value="0">Max · Adaptive detail</option>
-                <option value="-1">Motion · Prioritize FPS</option>
-                <option value="3840">4K · High bandwidth</option>
-                <option value="1920">1080p · Smooth HD (30 fps)</option>
-                <option value="1280">720p · Balanced</option>
-                <option value="854">480p · Save data</option>
+                <option value="-3">Auto · Up to 4K 60 fps</option>
+                <option value="3840">4K · Up to 60 fps</option>
+                <option value="2560">1440p · Up to 60 fps</option>
+                <option value="1920">1080p · Up to 60 fps</option>
+                <option value="1280">720p · Up to 60 fps</option>
+                <option value="854">480p · Up to 60 fps · Save data</option>
+                <option value="0">Native · Maximum detail</option>
+                <option value="-1">Motion · Highest available fps</option>
               </select>
             )}
             {d.approved && !d.busy && (

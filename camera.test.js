@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { rotationFor, nextScale, setColor } from "./src/camera.js";
-import { requestMode, tune } from "./src/quality.js";
-test("1080p defaults to a 30 fps target", () => {
+import { requestMode, tune, lowerMode } from "./src/quality.js";
+test("1080p defaults to a 60 fps target", () => {
   const mode = requestMode(1920);
   assert.equal(mode.height.ideal, 1080);
-  assert.equal(mode.frameRate.max, 30);
+  assert.equal(mode.frameRate.ideal, 60);
 });
 test("portrait and landscape streams already rotated by the browser stay unchanged", () => {
   assert.equal(rotationFor(1080, 1920, { portrait: true, angle: 0 }), 0);
@@ -62,8 +62,8 @@ test("do not shrink a stream already reduced by WebRTC", () => {
 });
 
 import { slowSamples } from "./src/camera.js";
-test("adaptive capture starts HD and counts only consecutive low samples", () => {
-  assert.deepEqual(requestMode(-3), requestMode(1920));
+test("adaptive capture starts at 4K and counts only consecutive low samples", () => {
+  assert.deepEqual(requestMode(-3), requestMode(3840));
   assert.equal([14, 15, 17, 15, 16, 14].reduce(slowSamples, 0), 6);
   assert.equal(slowSamples(5, 29), 0);
   assert.equal(slowSamples(4, 0), 0);
@@ -104,9 +104,9 @@ test("busy camera gets one lower-resolution retry and denied permissions never r
   }
 });
 
-test("highest quality prioritizes native dimensions without imposing camera FPS", () => {
+test("highest quality prioritizes native dimensions with a soft 60 fps target", () => {
   const mode = requestMode(0, { width: { max: 8192 }, height: { max: 6144 }, frameRate: { max: 120 } });
-  assert.deepEqual(mode, { width: { ideal: 8192 }, height: { ideal: 6144 }, resizeMode: { ideal: "none" } });
+  assert.deepEqual(mode, { width: { ideal: 8192 }, height: { ideal: 6144 }, resizeMode: { ideal: "none" }, frameRate: { ideal: 60 } });
 });
 test("highest quality favors detail, while adaptive mode still favors motion", async () => {
   const params = { encodings: [{}] };
@@ -117,4 +117,28 @@ test("highest quality favors detail, while adaptive mode still favors motion", a
   await tune(sender, -3);
   assert.equal(params.degradationPreference, "maintain-framerate");
   assert.equal(sender.track.contentHint, "motion");
+});
+
+test("all video presets request 60 fps without requiring it", () => {
+  for (const width of [3840, 2560, 1920, 1280, 854]) {
+    const mode = requestMode(width);
+    assert.equal(mode.width.ideal, width);
+    assert.deepEqual(mode.frameRate, { ideal: 60 });
+  }
+  assert.equal(requestMode(-3).height.ideal, 2160);
+  assert.equal(requestMode(2560).height.ideal, 1440);
+  assert.equal(lowerMode(-3), 2560);
+  assert.equal(lowerMode(2560), 1920);
+  assert.equal(lowerMode(1920), -2);
+  assert.equal(lowerMode(-2), undefined);
+});
+test("switching from saver to 4K clears encoder limits and scaling", async () => {
+  const layer = { maxFramerate: 30, scaleResolutionDownBy: 2 };
+  const params = { encodings: [layer] };
+  const sender = { track: {}, getParameters: () => params, setParameters: async () => {} };
+  await tune(sender, 854);
+  assert.equal(layer.maxBitrate, 3000000);
+  await tune(sender, 3840);
+  assert.deepEqual(layer, { scaleResolutionDownBy: 1 });
+  assert.equal(params.degradationPreference, "maintain-resolution");
 });

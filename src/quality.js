@@ -1,33 +1,26 @@
 // Quality targets are requests. Always report the negotiated dimensions separately.
 export function requestMode(width, cap = {}) {
-  if (width === -2)
+  // Keep native sensor detail available separately from the video presets.
+  if (width === 0) {
     return {
-      width: { ideal: 1280 },
-      height: { ideal: 720 },
-      frameRate: { ideal: 30, max: 30 },
+      width: { ideal: cap.width?.max || 3840 },
+      height: { ideal: cap.height?.max || 2160 },
+      resizeMode: { ideal: "none" },
+      frameRate: { ideal: 60 },
     };
-  if (width === -1)
-    return {
-      width: { ideal: 1280 },
-      height: { ideal: 720 },
-      frameRate: { ideal: cap.frameRate?.max || 120 },
-    };
-  if (width === 1920 || width === -3)
-    return {
-      width: { ideal: 1920 },
-      height: { ideal: 1080 },
-      frameRate: { ideal: 30, max: 30 },
-    };
-  const max = width === 0;
-  const w = max ? cap.width?.max || 3840 : width;
-  const h = max ? cap.height?.max || 2160 : Math.round((width * 9) / 16);
-  const fps = width < 1280 ? 30 : 60;
+  }
+  const target = width === -3 ? 3840 : width < 0 ? 1280 : width;
   return {
-    width: { ideal: w },
-    height: { ideal: h },
-    ...(max ? { resizeMode: { ideal: "none" } } : { frameRate: { ideal: fps } }),
+    width: { ideal: target },
+    height: { ideal: Math.round(target * 9 / 16) },
+    frameRate: { ideal: width === -1 ? cap.frameRate?.max || 120 : 60 },
   };
 }
+
+export function lowerMode(mode) {
+  return { "-3": 2560, 2560: 1920, 1920: -2 }[mode];
+}
+
 export async function capture(facingMode, width) {
   let timeout,
     expired = false;
@@ -78,7 +71,7 @@ async function openCamera(facingMode, width) {
     stream = await open({
       width: { ideal: 1280 },
       height: { ideal: 720 },
-      frameRate: { ideal: 30 },
+      frameRate: { ideal: 60 },
     });
   }
   const track = stream.getVideoTracks()[0];
@@ -98,22 +91,20 @@ async function openCamera(facingMode, width) {
 export async function tune(sender, mode) {
   if (!sender?.track) return;
   try {
-    sender.track.contentHint = mode === 0 ? "detail" : "motion";
+    sender.track.contentHint = mode === 0 || mode >= 1920 ? "detail" : "motion";
   } catch {}
   try {
     const params = sender.getParameters();
     if (!params.encodings?.length) return;
     params.degradationPreference =
-      mode === 0 ? "maintain-resolution" : "maintain-framerate";
+      mode >= 0 ? "maintain-resolution" : "maintain-framerate";
     for (const layer of params.encodings) {
       layer.scaleResolutionDownBy = 1;
-      if (mode === -2 || mode === 854) {
-        layer.maxFramerate = 30;
-        layer.maxBitrate = mode === 854 ? 1300000 : 2500000;
-      } else {
-        delete layer.maxFramerate;
-        delete layer.maxBitrate;
-      }
+      // Avoid carrying a low ceiling into a higher quality mode.
+      // WebRTC estimates usable bandwidth and controls the actual bitrate.
+      delete layer.maxFramerate;
+      if (mode === 854) layer.maxBitrate = 3000000;
+      else delete layer.maxBitrate;
     }
     await sender.setParameters(params);
   } catch {
