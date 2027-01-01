@@ -207,3 +207,8 @@ test("Keep frame rate valid across a receiver byte reset", () => {
   assert.equal(fps, 60);
   assert.ok(Number.isNaN(rate));
 });
+
+test("Verify FPS and bitrate with uneven polling intervals", () => {
+  const sample = streamSample({ ...inbound(2), timestamp: 1500 }, inbound(1));
+  assert.deepEqual(sample.slice(0, 2), [120, 16]);
+});
