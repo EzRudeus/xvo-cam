@@ -108,7 +108,7 @@ dialog,
   font:
     11px "IBM Plex Mono",
     monospace;
-  color: #c0c4de;
+  color: #e4e1d9;
   letter-spacing: 0.09em;
   text-transform: uppercase;
 }
@@ -117,13 +117,13 @@ dialog,
 }
 .tag {
   left: 22px;
-  padding: 0;
-  background: transparent;
-  border: none;
+  padding: 5px 8px;
+  background: #0008;
+  border: 1px solid #ffffff24;
 }
 .tag i {
   background: var(--lime);
-  box-shadow: 0 0 0 4px #bcf76a15;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--lime) 14%, transparent);
 }
 .center {
   padding: 50px 14px 34px;
