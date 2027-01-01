@@ -134,7 +134,7 @@ export function describe(w, h, fps) {
     " · " +
     ((w * h) / 1e6).toFixed(1) +
     " MP" +
-    (fps != null ? " · " + Math.round(fps) + " fps" : "")
+    (Number.isFinite(fps) && fps >= 0 ? " · " + Math.round(fps) + " fps" : "")
   );
 }
 export function monitor(peer, track, update, report) {
