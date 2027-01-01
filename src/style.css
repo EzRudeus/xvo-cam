@@ -149,7 +149,7 @@ footer {
 }
 section,
 dialog {
-  border-radius: 18px;
+  border-radius: 14px;
   border: 1px solid var(--line);
   background: var(--ink);
   overflow: hidden;
@@ -339,7 +339,7 @@ strong {
   padding: 22px;
   background: var(--ink);
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: 14px;
 }
 .phoneView p {
   margin: 16px 0;
