@@ -43,3 +43,5 @@
 .phonePrivacy dialog { width: min(94%, 680px); }
 .phonePrivacy dialog > button { width: auto; position: sticky; top: 0; display: block; margin-left: auto; }
 footer { flex-wrap: wrap; }
+
+.phonePrivacy dialog { overscroll-behavior: contain; }
