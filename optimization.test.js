@@ -185,3 +185,8 @@ test("Check delay filtering at the ten-second cutoff", () => {
   assert.equal(median([NaN, Infinity, -1, 10000]), null);
   assert.equal(median([0, 9999, 10000]), 5000);
 });
+
+test("Keep sample history intact during median calculations", () => {
+  const samples = Object.freeze([90, 20, 4]);
+  assert.equal(median(samples), 20);
+});
