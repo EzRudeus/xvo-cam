@@ -266,7 +266,7 @@ export const Desk = React.memo(function Desk({ connection, cam, pop, paused, sav
             />
           </label>
           <label>
-            Skin tone warmth
+            Skin tone warmth · {fx.tone > 0 ? "+" : ""}{fx.tone}
             <input
               type="range"
               min="-30"
