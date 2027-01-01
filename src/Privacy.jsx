@@ -70,7 +70,8 @@ function Policy() {
 export function PrivacyPage() {
   useEffect(() => {
     document.title = "Terms & Privacy · XVO Cam";
-    if (location.hash === "#terms") document.getElementById("terms").scrollIntoView();
+    if (["#privacy", "#terms"].includes(location.hash))
+      document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }, []);
   return (
     <main className="privacyPage">
