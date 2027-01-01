@@ -45,3 +45,5 @@
 footer { flex-wrap: wrap; }
 
 .phonePrivacy dialog { overscroll-behavior: contain; }
+
+.policy h2:target { color: var(--lime); text-decoration: underline; text-underline-offset: 5px; }
