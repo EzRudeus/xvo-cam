@@ -32,7 +32,9 @@ export function streamSample(video, last, route) {
     video.framesDecoded >= last.framesDecoded
       ? (video.framesDecoded - last.framesDecoded) / dt
       : NaN,
-    ((video.bytesReceived - last.bytesReceived) * 8) / 1e6 / dt,
+    video.bytesReceived >= last.bytesReceived
+      ? ((video.bytesReceived - last.bytesReceived) * 8) / 1e6 / dt
+      : NaN,
     video.frameHeight,
     route?.currentRoundTripTime * 1000,
   ];
