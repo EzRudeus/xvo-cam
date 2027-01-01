@@ -421,7 +421,8 @@ dialog img {
 }
 .graphs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  font-variant-numeric: tabular-nums;
   gap: 8px;
 }
 .graphs b {
@@ -433,7 +434,8 @@ dialog img {
   width: 100%;
   height: 36px;
   color: var(--lime);
-  background: #0004;
+  border-radius: 6px;
+  background: #0006;
 }
 @media (min-width: 901px) {
   .streaming .player {
