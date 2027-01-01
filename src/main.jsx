@@ -303,7 +303,7 @@ function Studio({ id, add, remove }) {
           )}
         </div>
         {error && <p role="alert">{error}</p>}
-        <nav className="rack">
+        <nav className="rack" aria-label={`Camera ${id} controls`}>
           {id === 1 && (
             <button disabled={!add} onClick={add}>
               + Add camera
