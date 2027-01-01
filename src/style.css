@@ -420,7 +420,7 @@ summary {
     flex-wrap: wrap;
   }
   .phoneView {
-    margin: 3vh auto;
+    margin: 3dvh auto max(3dvh, env(safe-area-inset-bottom));
   }
   .brand {
     font-size: 18px;

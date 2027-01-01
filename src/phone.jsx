@@ -643,7 +643,7 @@ export function Phone() {
           )}
           {!d.live && d.note && <p role="alert">{d.note}</p>}
           {d.code && !d.busy && <strong role="status">{d.code}</strong>}
-          <video ref={video} hidden={!d.busy} playsInline autoPlay muted />
+          <video ref={video} aria-label="Phone camera preview" hidden={!d.busy} playsInline autoPlay muted />
           <div className="actions">
             {d.live && (
               <>
