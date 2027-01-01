@@ -6,16 +6,17 @@
 .privacyPage nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 18px;
+  gap: 4px 18px;
   padding: 22px 0;
-  margin-bottom: 36px;
+  margin-bottom: 24px;
   border-bottom: 1px solid var(--line);
 }
+.privacyPage nav a { display: inline-flex; align-items: center; min-height: 44px; }
 .policy small { color: var(--lime); }
 .policy h1 { margin: 8px 0 18px; line-height: 1.15; }
 .policy h2 { margin: 36px 0 18px; font-size: 24px; scroll-margin-top: 20px; }
 .policy h3 { margin-top: 22px; }
-.policy p { color: #c5c8d3; line-height: 1.65; margin: 8px 0 16px; }
+.policy p { color: #d7d2ca; line-height: 1.65; margin: 8px 0 16px; }
 .policy .summary { color: #edf3e8; padding-left: 18px; border-left: 2px solid var(--lime); }
 .privacyNote {
   display: flex;
@@ -23,7 +24,7 @@
   gap: 10px;
   margin: 18px 0;
   font-size: 14px;
-  color: #c5c8d3;
+  color: #d7d2ca;
 }
 .privacyNote svg { color: var(--lime); flex: none; }
 .phonePrivacy { margin-top: 14px; }
