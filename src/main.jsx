@@ -278,7 +278,7 @@ function Studio({ id, add, remove }) {
             <span className="secure">
               <ShieldCheck /> No microphone
             </span>
-            <button onClick={() => guide.current.showModal()}>
+            <button aria-haspopup="dialog" onClick={() => guide.current.showModal()}>
               Sharing guide <ArrowUpRight />
             </button>
           </div>
@@ -527,7 +527,7 @@ function Studio({ id, add, remove }) {
         </footer>
       </main>
       {pair && <Pair accept={connect} cancel={() => setPair(false)} />}
-      <dialog ref={guide}>
+      <dialog aria-label="Sharing guide" ref={guide}>
         <h2>
           Sharing guide
           <button aria-label="Close" onClick={() => guide.current.close()}>
