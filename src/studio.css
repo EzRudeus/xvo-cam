@@ -479,3 +479,11 @@ dialog img {
     transform: none !important;
   }
 }
+
+.pro input[type="range"] {
+  display: block;
+  margin: 4px 0;
+  min-height: 32px;
+  cursor: pointer;
+  accent-color: var(--lime);
+}
