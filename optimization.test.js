@@ -190,3 +190,8 @@ test("Keep sample history intact during median calculations", () => {
   const samples = Object.freeze([90, 20, 4]);
   assert.equal(median(samples), 20);
 });
+
+test("Cover invalid clocks and reversed receiver reports", () => {
+  for (const timestamp of [Infinity, NaN, 900])
+    assert.equal(streamSample({ ...inbound(2), timestamp }, inbound(1)), null);
+});
