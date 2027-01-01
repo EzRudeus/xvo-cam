@@ -229,3 +229,9 @@ test("Respect device frame limits in motion mode", () => {
   assert.equal(requestMode(-1, { frameRate: { max: 90 } }).frameRate.ideal, 90);
   assert.equal(requestMode(-1).frameRate.ideal, 120);
 });
+
+test("Handle partial native camera capabilities", () => {
+  const mode = requestMode(0, { width: { max: 4096 } });
+  assert.equal(mode.width.ideal, 4096);
+  assert.equal(mode.height.ideal, 2160);
+});
