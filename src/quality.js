@@ -166,7 +166,7 @@ export function monitor(peer, track, update, report) {
               )
             : null;
         prev = r;
-        if (Number.isFinite(fps))
+        if (Number.isFinite(fps) && fps >= 0)
           report(
             Math.round(fps),
             Math.max(r.frameWidth, r.frameHeight),
