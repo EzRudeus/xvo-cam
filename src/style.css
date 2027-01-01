@@ -287,6 +287,7 @@ h2 button {
 }
 .bar small {
   margin-right: 8px;
+  font-variant-numeric: tabular-nums;
 }
 footer {
   border-top: 1px solid var(--line);
@@ -466,7 +467,9 @@ summary {
 }
 .metrics small {
   white-space: normal;
-  font-size: 11px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .light {
