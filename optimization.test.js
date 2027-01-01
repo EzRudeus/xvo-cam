@@ -166,3 +166,11 @@ test("effects skip excess frames, reuse masks and cancel callbacks on close", as
   assert.equal(canceled, 1);
   assert.equal(stops, 1);
 });
+
+import { bufferTime, median } from "./src/performance.js";
+test("Measure jitter buffer delay per emitted frame in milliseconds", () => {
+  const first = { ssrc: 4, jitterBufferDelay: 1, jitterBufferEmittedCount: 10 };
+  const next = { ...first, jitterBufferDelay: 1.1, jitterBufferEmittedCount: 15 };
+  assert.equal(bufferTime(next, first), 20);
+  assert.equal(bufferTime(first, first), null);
+});
