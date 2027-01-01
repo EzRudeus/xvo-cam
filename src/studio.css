@@ -146,18 +146,18 @@ dialog,
   width: 114px;
   aspect-ratio: 1;
   background: conic-gradient(
-    #373946,
-    #797c92,
-    #191a23,
-    #464758,
-    #121321,
-    #9799ae,
-    #373946
+    #484944,
+    #cecac2,
+    #1d1d1b,
+    #767772,
+    #171817,
+    #aeafa8,
+    #484944
   );
   border-radius: 50%;
   box-shadow:
     0 18px 30px #02041899,
-    0 0 50px #8580ff44;
+    0 0 42px color-mix(in srgb, var(--lime) 14%, transparent);
 }
 .optic::before,
 .optic i,
