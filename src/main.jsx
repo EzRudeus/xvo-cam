@@ -264,9 +264,10 @@ function Studio({ id, add, remove }) {
             </div>
             <select
               aria-label="Color theme"
+              defaultValue={document.documentElement.dataset.theme || ""}
               className="theme"
               onChange={(e) =>
-                (document.documentElement.dataset.theme = e.target.value)
+                setAccent(e.target.value)
               }
             >
               <option value="">Mint</option>
@@ -559,6 +560,15 @@ function Studio({ id, add, remove }) {
     </>
   );
 }
+function setAccent(value) {
+  document.documentElement.dataset.theme = value;
+  try { localStorage.setItem("xvo-cam-accent", value); } catch { /* session only */ }
+}
+try {
+  const saved = localStorage.getItem("xvo-cam-accent");
+  if (["lime", "ice", "peach"].includes(saved)) document.documentElement.dataset.theme = saved;
+} catch { /* storage unavailable */ }
+
 function Workspace() {
   const [ids, setIds] = useState([1]);
   const next = useRef(2);
