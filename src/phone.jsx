@@ -489,7 +489,7 @@ function PairMode({ accept, cancel, usb, switchMode }) {
     };
   }, []);
   return (
-    <dialog className="pair" ref={ref} onCancel={cancel}>
+    <dialog aria-label="Pair phone" className="pair" ref={ref} onCancel={cancel}>
       <h2>
         <Smartphone /> Phone camera
       </h2>
@@ -498,7 +498,7 @@ function PairMode({ accept, cancel, usb, switchMode }) {
       ) : data.code ? (
         <>
           <p>Check that your phone shows the same number before you approve.</p>
-          <strong>{data.code}</strong>
+          <strong role="status">{data.code}</strong>
           {data.allowed && (
             <p>Tap Share camera on your phone. Keep both pages open.</p>
           )}
@@ -642,7 +642,7 @@ export function Phone() {
             <p role="status">Reconnecting… Keep this tab open.</p>
           )}
           {!d.live && d.note && <p role="alert">{d.note}</p>}
-          {d.code && !d.busy && <strong>{d.code}</strong>}
+          {d.code && !d.busy && <strong role="status">{d.code}</strong>}
           <video ref={video} hidden={!d.busy} playsInline autoPlay muted />
           <div className="actions">
             {d.live && (
