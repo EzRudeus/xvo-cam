@@ -762,7 +762,7 @@ export function Phone() {
             {d.approved && !d.busy && (
               <>
                 <button onClick={() => toggle(!rear)}>
-                  {rear ? "Rear" : "Front"} camera · Switch
+                  {rear ? "Rear · Switch to front" : "Front · Switch to rear"} camera
                 </button>
                 <button
                   className="primary"
