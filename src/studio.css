@@ -284,16 +284,16 @@ dialog img {
   .phoneView,
   dialog[open],
   .thirds {
-    animation: enter 0.36s ease-out backwards;
+    animation: enter 0.18s ease-out backwards;
   }
   .layout {
-    animation-delay: 0.06s;
+    animation-delay: 0s;
   }
   .scenery svg {
-    animation: drift 12s ease-in-out infinite alternate;
+    animation: drift 10s ease-in-out 2 alternate;
   }
   .optic {
-    animation: focusLens 0.85s cubic-bezier(0.18, 0.83, 0.26, 1) backwards;
+    animation: focusLens 0.38s cubic-bezier(0.18, 0.83, 0.26, 1) backwards;
   }
 }
 @media (prefers-reduced-motion: reduce) {
