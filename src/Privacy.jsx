@@ -81,6 +81,7 @@ export function PrivacyPage() {
         <a href="#terms">Terms of service</a>
       </nav>
       <Policy />
+      <a href="#top">Back to top ↑</a>
     </main>
   );
 }
