@@ -478,7 +478,8 @@ summary {
 }
 
 .light {
-  font-size: 13px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
   color: var(--muted);
   display: grid;
   gap: 6px;
@@ -490,7 +491,7 @@ summary {
 .light button {
   flex: 1;
   padding: 6px;
-  min-height: 38px;
+  min-height: 44px;
   font-size: 13px;
 }
 @media (orientation: landscape) and (max-height: 560px) {
