@@ -432,8 +432,9 @@ function Studio({ id, add, remove }) {
                 <a download={clip.name} href={clip.url}>
                   Save recording
                 </a>
-                <small>{clip.name}</small>
+                <small style={{ overflowWrap: "anywhere" }}>{clip.name}</small>
                 <button
+                  aria-label={`Dismiss ${clip.name}`}
                   onClick={() => {
                     URL.revokeObjectURL(clip.url);
                     urls.current.delete(clip.url);
