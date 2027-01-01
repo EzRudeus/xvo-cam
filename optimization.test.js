@@ -180,3 +180,8 @@ test("Cover missing and invalid jitter buffer data", () => {
   assert.equal(bufferTime(null, base), null);
   assert.equal(bufferTime({ ...base, jitterBufferDelay: Infinity, jitterBufferEmittedCount: 2 }, base), null);
 });
+
+test("Check delay filtering at the ten-second cutoff", () => {
+  assert.equal(median([NaN, Infinity, -1, 10000]), null);
+  assert.equal(median([0, 9999, 10000]), 5000);
+});
