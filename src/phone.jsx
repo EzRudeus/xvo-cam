@@ -824,7 +824,7 @@ export function ReceivedPhoto({ blob, clear }) {
       >
         Save photo
       </a>
-      <button onClick={clear}>Dismiss</button>
+      <button aria-label="Dismiss unsaved photo" title="Save first to keep a copy" onClick={clear}>Dismiss</button>
     </section>
   );
 }
