@@ -106,7 +106,7 @@ const click = (page, name) =>
     console.log("Clean output and framing passed");
     await click(p, "Take & send photo");
     await d.locator(".receivedPhoto img").waitFor();
-    await click(d, "Dismiss");
+    await click(d, "Dismiss unsaved photo");
     await p.getByLabel("Stream quality").selectOption("-1");
     await p.waitForFunction(
       () => document.querySelector("select").value === "-1",
@@ -117,9 +117,9 @@ const click = (page, name) =>
         document.querySelector("video").readyState >= 2 &&
         !document.querySelector("select").disabled,
     );
-    await click(d, "Pause");
+    await click(d, "Pause camera 1");
     await p.getByText("Paused by desktop").waitFor();
-    await click(d, "Play");
+    await click(d, "Play camera 1");
     await p.getByText(/Live · No microphone/).waitFor();
     await click(p, "Stop sharing");
     await d.getByText("Offline").waitFor();
