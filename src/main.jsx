@@ -537,7 +537,7 @@ function Studio({ id, add, remove }) {
         <h3>01 · Pair</h3>
         <p>
           Keep both devices on the same Wi-Fi. Scan the code, match the digits
-          and approve. Keep your phone screen on and the camera page visible.
+          and approve only if they match. If they differ, cancel and scan a new code. Keep your phone screen on and the camera page visible.
         </p>
         <h3>02 · Share the window</h3>
         <p>
