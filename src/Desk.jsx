@@ -54,11 +54,15 @@ function Graphs({ connection }) {
               preserveAspectRatio="none"
               aria-hidden="true"
             >
-              <polyline
+              <path
                 fill="none"
                 stroke="currentColor"
-                points={values
-                  .map((v, j) => 5 * j + "," + (34 - (v || 0) * scale))
+                d={values
+                  .map((v, j) => {
+                    if (!Number.isFinite(v)) return "";
+                    const command = Number.isFinite(values[j - 1]) ? "L" : "M";
+                    return command + 5 * j + "," + (34 - v * scale);
+                  })
                   .join(" ")}
               />
             </svg>
