@@ -239,8 +239,8 @@ aside .primary:disabled {
   font-size: 14px;
 }
 footer {
-  margin: 24px 0 0;
-  padding: 19px 0 24px;
+  margin: 16px 0 0;
+  padding: 16px 0 max(24px, env(safe-area-inset-bottom));
 }
 .phoneView select {
   width: 100%;
@@ -338,6 +338,8 @@ dialog img {
     margin-right: 0;
   }
   footer {
+    font-size: 12px;
+    gap: 12px;
     flex-wrap: wrap;
   }
 }
