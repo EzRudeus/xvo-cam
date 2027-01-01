@@ -224,3 +224,8 @@ test("Check the complete adaptive fallback sequence and stop condition", () => {
   assert.deepEqual([-3, 2560, 1920, -2].map(lowerMode), [2560, 1920, -2, undefined]);
   assert.equal(lowerMode("constructor"), undefined);
 });
+
+test("Respect device frame limits in motion mode", () => {
+  assert.equal(requestMode(-1, { frameRate: { max: 90 } }).frameRate.ideal, 90);
+  assert.equal(requestMode(-1).frameRate.ideal, 120);
+});
