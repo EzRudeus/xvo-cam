@@ -447,6 +447,8 @@ dialog img {
     padding: 0 6px;
     font-size: 11px;
   }
+  .rack > * { flex: 1 1 auto; min-height: 42px; font-size: 13px; }
+  .rack button:last-child { flex-basis: 100%; }
   .rack,
   header .wrap {
     gap: 5px;
