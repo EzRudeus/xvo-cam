@@ -201,3 +201,9 @@ test("Keep bitrate valid across a decoder reset", () => {
   assert.ok(Number.isNaN(fps));
   assert.equal(rate, 8);
 });
+
+test("Keep frame rate valid across a receiver byte reset", () => {
+  const [fps, rate] = streamSample({ ...inbound(2), bytesReceived: 0 }, inbound(1));
+  assert.equal(fps, 60);
+  assert.ok(Number.isNaN(rate));
+});
