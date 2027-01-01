@@ -39,8 +39,9 @@ header .wrap {
 }
 button,
 select {
-  background: #22242c;
-  border-color: #ffffff1c;
+  background: #141413;
+  border-color: #45423f;
+  border-radius: 8px;
 }
 button {
   transition:

@@ -62,7 +62,7 @@ select {
   transition: background 0.18s;
 }
 button:hover:not(:disabled) {
-  background: #292f36;
+  background: #33312e;
 }
 button:disabled {
   opacity: 0.42;
