@@ -378,7 +378,7 @@ function Studio({ id, add, remove }) {
                       Use the same Wi-Fi on both devices. Scan the QR code with your
                       phone, then match the numbers before approving.
                     </p>
-                    <button className="primary" onClick={pairNow}>
+                    <button className="primary" aria-haspopup="dialog" onClick={pairNow}>
                       <QrCode />
                       Show QR code
                     </button>
