@@ -91,7 +91,7 @@ export function PhonePrivacy() {
   return (
     <div className="phonePrivacy">
       <small>No app install or automatic media downloads.</small>
-      <button onClick={() => ref.current.showModal()}>Terms &amp; Privacy</button>
+      <button aria-haspopup="dialog" onClick={() => ref.current.showModal()}>Terms &amp; Privacy</button>
       <dialog ref={ref} aria-label="Terms and privacy">
         <button onClick={() => ref.current.close()}>Close</button>
         <Policy />
