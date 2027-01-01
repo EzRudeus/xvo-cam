@@ -30,7 +30,7 @@ function Graphs({ connection }) {
   const [fps, , , ms] = history.at(-1) || [];
   return (
     <div className="graphs">
-      <b>
+      <b role="status">
         {!Number.isFinite(fps)
           ? "Measuring"
           : fps < 5
