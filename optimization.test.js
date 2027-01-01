@@ -247,3 +247,9 @@ test("Avoid flips for diagonal or missing motion readings", () => {
   assert.equal(gravityAngle(NaN, 9), null);
   assert.equal(gravityAngle(9, undefined), null);
 });
+
+test("Break slow-frame streaks at recovery and missing samples", () => {
+  assert.equal(slowSamples(2, 21.9), 3);
+  for (const fps of [22, 0, NaN, undefined])
+    assert.equal(slowSamples(2, fps), 0);
+});
