@@ -45,9 +45,9 @@ select {
 }
 button {
   transition:
-    transform 0.2s,
-    background 0.2s,
-    box-shadow 0.2s;
+    transform 90ms ease-out,
+    background-color 140ms,
+    border-color 140ms;
 }
 button:active:not(:disabled) {
   transform: scale(0.975);
@@ -58,7 +58,7 @@ button:active:not(:disabled) {
     0 5px 26px #adff471c;
 }
 .primary:hover:not(:disabled) {
-  transform: translateY(-2px);
+  border-color: var(--lime);
   box-shadow: 0 6px 32px #adff4733;
 }
 section,
