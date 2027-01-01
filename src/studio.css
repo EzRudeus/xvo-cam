@@ -11,10 +11,10 @@ body {
   background-color: #000;
 }
 header {
-  background: #0c0d11ac;
+  background: var(--panel);
 }
 header .wrap {
-  height: 68px;
+  height: 54px;
 }
 .brand {
   letter-spacing: -0.06em;
@@ -304,7 +304,7 @@ dialog img {
 }
 @media (max-width: 600px) {
   header .wrap {
-    height: 60px;
+    height: 52px;
   }
   .intro {
     margin: 22px 0 18px;
