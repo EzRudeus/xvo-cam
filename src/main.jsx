@@ -37,9 +37,9 @@ const StandbyArt = React.memo(function StandbyArt() {
       <svg viewBox="0 0 900 460" preserveAspectRatio="none">
         <defs>
           <linearGradient id="spectrum">
-            <stop stopColor="#9582ff" />
-            <stop offset=".5" stopColor="#6273ff" stopOpacity=".12" />
-            <stop offset="1" stopColor="#82baff" />
+            <stop stopColor="var(--lime)" />
+            <stop offset=".5" stopColor="#e6c96e" stopOpacity=".12" />
+            <stop offset="1" stopColor="var(--lime)" />
           </linearGradient>
         </defs>
         <g fill="none" stroke="url(#spectrum)" strokeWidth="1">
