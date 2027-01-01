@@ -295,6 +295,7 @@ export const Desk = React.memo(function Desk({ connection, cam, pop, paused, sav
             }}
           />{" "}
           Low latency where supported
+          <small>Turn off if playback stutters on busy Wi-Fi.</small>
         </label>
         {expanded && !paused && <Graphs connection={connection} />}
       </details>
