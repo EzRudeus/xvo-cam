@@ -235,3 +235,9 @@ test("Handle partial native camera capabilities", () => {
   assert.equal(mode.width.ideal, 4096);
   assert.equal(mode.height.ideal, 2160);
 });
+
+import { rotationFor, gravityAngle, slowSamples } from "./src/camera.js";
+test("Keep square and uninitialized previews upright", () => {
+  for (const width of [0, 720])
+    assert.equal(rotationFor(width, 720, { portrait: false, angle: 90 }), 0);
+});
