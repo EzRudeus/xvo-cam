@@ -255,7 +255,7 @@ export const Desk = React.memo(function Desk({ connection, cam, pop, paused, sav
             Auto lighting
           </label>
           <label>
-            Softening / noise reduction
+            Softening / noise reduction · {Number(fx.soft).toFixed(1)}
             <input
               type="range"
               min="0"
