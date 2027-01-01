@@ -491,7 +491,7 @@ function Studio({ id, add, remove }) {
                   <i />
                 </button>
               ))}
-              <button className="row" onClick={() => rotate((turn + 90) % 360)}>
+              <button className="row" title="Rotate clockwise by 90°" aria-label={`Rotate camera ${id} clockwise by 90 degrees. Current angle ${turn} degrees`} onClick={() => rotate((turn + 90) % 360)}>
                 <RotateCw />
                 Rotate <small>{turn}°</small>
               </button>
