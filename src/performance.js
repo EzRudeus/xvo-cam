@@ -49,6 +49,10 @@ export function observeStream(video, connection, report) {
     pending = false;
   const onFrame = (_, m) => {
     if (closed) return;
+    if (delays.length >= 480 || received.length >= 480) {
+      delays = [];
+      received = [];
+    }
     if (Number.isFinite(m.captureTime))
       delays.push(m.expectedDisplayTime - m.captureTime);
     if (Number.isFinite(m.receiveTime))
