@@ -195,3 +195,9 @@ test("Cover invalid clocks and reversed receiver reports", () => {
   for (const timestamp of [Infinity, NaN, 900])
     assert.equal(streamSample({ ...inbound(2), timestamp }, inbound(1)), null);
 });
+
+test("Keep bitrate valid across a decoder reset", () => {
+  const [fps, rate] = streamSample({ ...inbound(2), framesDecoded: 1 }, inbound(1));
+  assert.ok(Number.isNaN(fps));
+  assert.equal(rate, 8);
+});
