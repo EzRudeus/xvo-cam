@@ -322,7 +322,7 @@ function Studio({ id, add, remove }) {
               </option>
             ))}
           </select>
-          <button aria-expanded={!fold} onClick={() => collapse(!fold)}>
+          <button aria-controls={`controls-${id}`} aria-expanded={!fold} onClick={() => collapse(!fold)}>
             {fold ? "Show controls" : "Hide controls"}
           </button>
         </nav>
@@ -445,7 +445,7 @@ function Studio({ id, add, remove }) {
               </div>
             ))}
           </section>
-          <aside style={fold ? { display: "none" } : undefined}>
+          <aside id={`controls-${id}`} style={fold ? { display: "none" } : undefined}>
             {live && (
               <Desk
                 saveClip={saveClip}
