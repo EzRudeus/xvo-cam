@@ -241,3 +241,9 @@ test("Keep square and uninitialized previews upright", () => {
   for (const width of [0, 720])
     assert.equal(rotationFor(width, 720, { portrait: false, angle: 90 }), 0);
 });
+
+test("Avoid flips for diagonal or missing motion readings", () => {
+  assert.equal(gravityAngle(7, 7), null);
+  assert.equal(gravityAngle(NaN, 9), null);
+  assert.equal(gravityAngle(9, undefined), null);
+});
