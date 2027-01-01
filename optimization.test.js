@@ -174,3 +174,9 @@ test("Measure jitter buffer delay per emitted frame in milliseconds", () => {
   assert.equal(bufferTime(next, first), 20);
   assert.equal(bufferTime(first, first), null);
 });
+
+test("Cover missing and invalid jitter buffer data", () => {
+  const base = { ssrc: 2, jitterBufferDelay: 0, jitterBufferEmittedCount: 0 };
+  assert.equal(bufferTime(null, base), null);
+  assert.equal(bufferTime({ ...base, jitterBufferDelay: Infinity, jitterBufferEmittedCount: 2 }, base), null);
+});
