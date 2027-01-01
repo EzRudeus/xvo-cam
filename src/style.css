@@ -282,8 +282,10 @@ summary {
 }
 .bar button,
 h2 button {
+  min-width: 40px;
+  min-height: 40px;
+  flex-shrink: 0;
   padding: 8px;
-  min-height: 34px;
 }
 .bar small {
   margin-right: 8px;
