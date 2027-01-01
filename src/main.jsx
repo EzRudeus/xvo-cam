@@ -305,8 +305,8 @@ function Studio({ id, add, remove }) {
         {error && <p role="alert">{error}</p>}
         <nav className="rack" aria-label={`Camera ${id} controls`}>
           {id === 1 && (
-            <button disabled={!add} onClick={add}>
-              + Add camera
+            <button disabled={!add} onClick={add} title={add ? "Add another phone" : "Four cameras maximum"}>
+              {add ? "+ Add camera" : "4 cameras · limit reached"}
             </button>
           )}
           {id !== 1 && !live && <button onClick={remove}>Remove camera</button>}
