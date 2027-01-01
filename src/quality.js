@@ -159,7 +159,8 @@ export function monitor(peer, track, update, report) {
         const source = stats.get(r.mediaSourceId);
         const cameraFps = source?.framesPerSecond;
         const bitrate =
-          prev && prev.ssrc === r.ssrc && r.timestamp > prev.timestamp
+          prev && prev.ssrc === r.ssrc && r.timestamp > prev.timestamp &&
+          r.bytesSent >= prev.bytesSent
             ? Math.round(
                 (8 * (r.bytesSent - prev.bytesSent)) /
                   (r.timestamp - prev.timestamp),
