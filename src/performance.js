@@ -105,6 +105,6 @@ export function observeStream(video, connection, report) {
   return () => {
     closed = true;
     clearInterval(timer);
-    if (callback != null) video.cancelVideoFrameCallback(callback);
+    if (callback != null) video.cancelVideoFrameCallback?.(callback);
   };
 }
