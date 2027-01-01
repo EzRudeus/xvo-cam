@@ -311,7 +311,7 @@ function Studio({ id, add, remove }) {
           )}
           {id !== 1 && !live && <button onClick={remove}>Remove camera</button>}
           <select
-            aria-label="Frame shape"
+            aria-label={`Frame shape for camera ${id}`}
             value={ratio}
             onChange={(e) => aspect(e.target.value)}
           >
