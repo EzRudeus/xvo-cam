@@ -522,7 +522,7 @@ function Studio({ id, add, remove }) {
         )}
         <footer>
           <span> XVO CAM / WEBRTC </span>
-          <a href="/privacy" target="_blank" rel="noreferrer">Terms &amp; Privacy</a>
+          <a href="/privacy" aria-label="Terms & Privacy (opens in a new tab)" target="_blank" rel="noreferrer">Terms &amp; Privacy</a>
           <span>Video only · Recording optional</span>
         </footer>
       </main>
