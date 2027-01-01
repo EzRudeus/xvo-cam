@@ -300,6 +300,8 @@ footer {
 dialog {
   width: min(94%, 450px);
   max-height: 94dvh;
+  overscroll-behavior: contain;
+  scrollbar-color: #77736b var(--panel);
   overflow: auto;
   padding: 24px;
   color: inherit;
