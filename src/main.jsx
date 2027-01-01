@@ -284,7 +284,7 @@ function Studio({ id, add, remove }) {
           </div>
         </header>
       )}
-      <main className="wrap">
+      <main className="wrap" aria-label={`Camera ${id}`}>
         <div className="intro">
           <div>
             <h1>{id === 1 ? "Camera studio" : "Camera " + id}</h1>
@@ -347,7 +347,7 @@ function Studio({ id, add, remove }) {
               }
               className={"stage " + (live ? "active" : "")}
             >
-              <video ref={cam} autoPlay playsInline muted hidden={!live} />
+              <video ref={cam} aria-label={`Camera ${id} preview`} autoPlay playsInline muted hidden={!live} />
               {!live && (
                 <>
                   <StandbyArt />
