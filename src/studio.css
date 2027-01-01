@@ -21,7 +21,7 @@ header .wrap {
 }
 .brand img {
   border-radius: 10px;
-  box-shadow: 0 0 24px #bdff6114;
+  outline: 1px solid #ffffff1c;
 }
 .secure svg {
   color: var(--lime);
