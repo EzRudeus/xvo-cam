@@ -219,3 +219,8 @@ test("Check unknown frame rates and real zero FPS separately", () => {
     assert.equal(describe(1920, 1080, fps), "1920 × 1080 · 2.1 MP");
   assert.match(describe(1920, 1080, 0), /0 fps$/);
 });
+
+test("Check the complete adaptive fallback sequence and stop condition", () => {
+  assert.deepEqual([-3, 2560, 1920, -2].map(lowerMode), [2560, 1920, -2, undefined]);
+  assert.equal(lowerMode("constructor"), undefined);
+});
