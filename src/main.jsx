@@ -545,6 +545,7 @@ function Studio({ id, add, remove }) {
           sharing and select XVO Cam — Live output. Keep that window visible.
         </p>
         <h3>03 · Use as a webcam</h3>
+        <small>When finished, tap Stop sharing on your phone to turn off the camera.</small>
         <p>
           In OBS Studio, add Window Capture for the output window. Start Virtual
           Camera, then select OBS Virtual Camera in your app. Use your computer
