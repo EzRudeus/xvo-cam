@@ -568,3 +568,11 @@ summary {
     aspect-ratio: auto;
   }
 }
+
+p[role="alert"] {
+  border-left: 3px solid #e39a8e;
+  padding: 10px 12px;
+  margin-block: 12px;
+  background: #ff907012;
+  overflow-wrap: anywhere;
+}
