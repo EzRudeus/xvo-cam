@@ -780,6 +780,7 @@ export function Phone() {
                 conn.current.close();
                 set({ error: "Disconnected. Camera off." });
               }}
+              className={d.busy ? "danger" : undefined}
             >
               {d.busy ? "Stop sharing" : "Cancel"}
             </button>
