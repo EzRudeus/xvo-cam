@@ -404,7 +404,7 @@ function Studio({ id, add, remove }) {
               </button>
               <button
                 disabled={!live}
-                aria-label="Fullscreen"
+                aria-label={`Fullscreen camera ${id}`}
                 title="Fullscreen"
                 onClick={() =>
                   Promise.resolve()
