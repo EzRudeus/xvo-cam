@@ -13,7 +13,9 @@ export function bufferTime(now, prev) {
   if (!now || !prev || now.ssrc !== prev.ssrc) return null;
   const frames = now.jitterBufferEmittedCount - prev.jitterBufferEmittedCount;
   const delta = now.jitterBufferDelay - prev.jitterBufferDelay;
-  return frames > 0 && delta >= 0 ? Math.round((1000 * delta) / frames) : null;
+  if (!Number.isFinite(frames) || !Number.isFinite(delta) || frames <= 0 || delta < 0)
+    return null;
+  return Math.round((1000 * delta) / frames);
 }
 export function streamSample(video, last, route) {
   if (
