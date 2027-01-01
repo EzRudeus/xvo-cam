@@ -397,7 +397,7 @@ function Studio({ id, add, remove }) {
               <button
                 disabled={!live}
                 onClick={toggle}
-                aria-label={paused ? "Play" : "Pause"}
+                aria-label={`${paused ? "Play" : "Pause"} camera ${id}`}
                 title={paused ? "Play" : "Pause"}
               >
                 {paused ? <Play /> : <Pause />}
