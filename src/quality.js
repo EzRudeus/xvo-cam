@@ -24,7 +24,8 @@ export function requestMode(width, cap = {}) {
 }
 
 export function lowerMode(mode) {
-  return { "-3": 2560, 2560: 1920, 1920: -2 }[mode];
+  const modes = { "-3": 2560, 2560: 1920, 1920: -2 };
+  return Object.hasOwn(modes, mode) ? modes[mode] : undefined;
 }
 
 export async function capture(facingMode, width) {
