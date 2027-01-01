@@ -462,7 +462,7 @@ function Studio({ id, add, remove }) {
                 Framing
                 <button
                   className="reset"
-                  aria-label="Reset framing"
+                  aria-label={`Reset framing for camera ${id}`}
                   title="Reset framing"
                   disabled={!grid && !turn && !mirror && !fill}
                   onClick={() => {
