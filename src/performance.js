@@ -10,7 +10,7 @@ export function median(values) {
   );
 }
 export function bufferTime(now, prev) {
-  if (!prev || now.ssrc !== prev.ssrc) return null;
+  if (!now || !prev || now.ssrc !== prev.ssrc) return null;
   const frames = now.jitterBufferEmittedCount - prev.jitterBufferEmittedCount;
   const delta = now.jitterBufferDelay - prev.jitterBufferDelay;
   return frames > 0 && delta >= 0 ? Math.round((1000 * delta) / frames) : null;
