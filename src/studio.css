@@ -225,8 +225,10 @@ aside section:last-child {
   flex: 1;
 }
 aside .primary:disabled {
-  background: #30313b;
-  color: #a7a9b6;
+  background: #33312e;
+  color: #c2bdb4;
+  border: 1px dashed #66615a;
+  cursor: not-allowed;
   opacity: 1;
 }
 .bar {
