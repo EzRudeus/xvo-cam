@@ -674,7 +674,7 @@ export function Phone() {
               </button>
             )}
             {d.live && d.range && (
-              <div className="light">
+              <div className="light" role="group" aria-label="Exposure">
                 <span>Exposure · {d.range.value.toFixed(1)} EV</span>
                 <div>
                   {[-1, 0, 1].map((step) => (
