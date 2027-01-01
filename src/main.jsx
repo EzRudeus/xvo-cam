@@ -270,6 +270,7 @@ function Studio({ id, add, remove }) {
               }
             >
               <option value="">Mint</option>
+              <option value="lime">Lime</option>
               <option value="ice">Ice</option>
               <option value="peach">Peach</option>
             </select>
