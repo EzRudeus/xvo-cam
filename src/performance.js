@@ -29,7 +29,9 @@ export function streamSample(video, last, route) {
     return null;
   const dt = (video.timestamp - last.timestamp) / 1000;
   return [
-    (video.framesDecoded - last.framesDecoded) / dt,
+    video.framesDecoded >= last.framesDecoded
+      ? (video.framesDecoded - last.framesDecoded) / dt
+      : NaN,
     ((video.bytesReceived - last.bytesReceived) * 8) / 1e6 / dt,
     video.frameHeight,
     route?.currentRoundTripTime * 1000,
