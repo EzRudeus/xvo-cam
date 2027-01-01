@@ -72,9 +72,9 @@ dialog,
   isolation: isolate;
   background: radial-gradient(
     ellipse at 50% 31%,
-    #383964 0%,
-    #181834 38%,
-    #0e1020 80%
+    color-mix(in srgb, var(--lime) 18%, #141413),
+    #191918 48%,
+    #10100f 90%
   );
 }
 .scenery,
@@ -91,7 +91,7 @@ dialog,
 }
 .scenery::before {
   content: "";
-  background: radial-gradient(#adbaff45 0.75px, transparent 1px) center/21px
+  background: radial-gradient(color-mix(in srgb, var(--lime) 24%, transparent) 0.75px, transparent 1px) center/21px
     21px;
   mask-image: radial-gradient(ellipse, transparent 25%, black);
 }
