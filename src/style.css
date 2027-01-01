@@ -194,14 +194,15 @@ h2 button {
   width: 34px;
   padding: 3px;
   border-radius: 16px;
-  background: #373e46;
+  background: #55524e;
+  flex-shrink: 0;
 }
 .row i:after {
   display: block;
   content: "";
   width: 14px;
   height: 14px;
-  background: #c0c8cf;
+  background: #f2efe8;
   border-radius: 50%;
 }
 .row[aria-pressed="true"] i {
