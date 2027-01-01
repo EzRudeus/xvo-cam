@@ -389,7 +389,7 @@ function Studio({ id, add, remove }) {
               {paused && <div className="paused">Video paused</div>}
             </div>
             <div className="bar">
-              <span className={live && !paused ? "lime" : ""}>
+              <span role="status" className={live && !paused ? "lime" : ""}>
                 <Radio />
                 {live ? (paused ? "Paused" : "Live") : "Offline"}
               </span>
