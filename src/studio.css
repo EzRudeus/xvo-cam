@@ -6,11 +6,7 @@
 }
 body {
   min-height: 100dvh;
-  background-image: radial-gradient(
-    ellipse at 28% 0,
-    #2725405c,
-    transparent 64%
-  ) !important;
+  background-color: #000;
 }
 header {
   background: #0c0d11ac;
