@@ -22,7 +22,9 @@ export function streamSample(video, last, route) {
     !video ||
     !last ||
     video.ssrc !== last.ssrc ||
-    !(video.timestamp > last.timestamp)
+    !Number.isFinite(video.timestamp) ||
+    !Number.isFinite(last.timestamp) ||
+    video.timestamp <= last.timestamp
   )
     return null;
   const dt = (video.timestamp - last.timestamp) / 1000;
