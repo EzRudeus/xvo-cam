@@ -336,6 +336,7 @@ dialog img {
   }
 }
 
+:root[data-theme="lime"] { --lime: #c1fc72; }
 :root[data-theme="ice"] {
   --lime: #78e4ff;
 }
