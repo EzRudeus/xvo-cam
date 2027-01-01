@@ -46,7 +46,9 @@ function Graphs({ connection }) {
         return (
           <div key={i}>
             <small>
-              {label} ·{" "}
+              {i === 3 || i === 0 ? (
+                <abbr title={i === 3 ? "Network round-trip time" : "Decoded frames per second"}>{label}</abbr>
+              ) : label} ·{" "}
               {Number.isFinite(value) ? value.toFixed(i === 1 ? 1 : 0) : "—"}
             </small>
             <svg
