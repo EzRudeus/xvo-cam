@@ -805,7 +805,7 @@ export function ReceivedPhoto({ blob, clear }) {
   return (
     <section className="receivedPhoto">
       <img
-        alt="Latest phone photo"
+        alt="Latest phone photo" decoding="async"
         src={url}
         onLoad={(e) =>
           setLabel(describe(e.target.naturalWidth, e.target.naturalHeight))
