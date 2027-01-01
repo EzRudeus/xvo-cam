@@ -513,7 +513,7 @@ function PairMode({ accept, cancel, usb, switchMode }) {
                 : "Connect to the same Wi-Fi and scan with your phone. Only continue if your browser trusts this address."}{" "}
             Code expires in five minutes. No app install or automatic media downloads.
           </p>
-          <img src={data.img} alt="Pair phone with this desktop" />
+          <img draggable={false} src={data.img} alt="Pair phone with this desktop" />
           <small>{data.url.split("#")[0]}</small>
           {data.temporary && (
             <details>
