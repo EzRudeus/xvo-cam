@@ -576,3 +576,10 @@ p[role="alert"] {
   background: #ff907012;
   overflow-wrap: anywhere;
 }
+
+@media (max-width: 480px) {
+  .receivedPhoto { gap: 12px; padding: 12px; }
+  .receivedPhoto div { flex: 1 1 100px; overflow-wrap: anywhere; }
+  .receivedPhoto a { margin-left: 0; padding-block: 12px; }
+  .receivedPhoto button { margin-left: auto; }
+}
