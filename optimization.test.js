@@ -212,3 +212,10 @@ test("Verify FPS and bitrate with uneven polling intervals", () => {
   const sample = streamSample({ ...inbound(2), timestamp: 1500 }, inbound(1));
   assert.deepEqual(sample.slice(0, 2), [120, 16]);
 });
+
+import { describe, lowerMode, requestMode } from "./src/quality.js";
+test("Check unknown frame rates and real zero FPS separately", () => {
+  for (const fps of [NaN, -1, undefined, Infinity])
+    assert.equal(describe(1920, 1080, fps), "1920 × 1080 · 2.1 MP");
+  assert.match(describe(1920, 1080, 0), /0 fps$/);
+});
