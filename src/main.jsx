@@ -291,7 +291,7 @@ function Studio({ id, add, remove }) {
             <p>Use your phone as a wireless webcam.</p>
           </div>
           {!live ? (
-            <button className="pairShortcut" onClick={pairNow}>
+            <button className="pairShortcut" aria-haspopup="dialog" onClick={pairNow}>
               <Smartphone />
               Pair phone
             </button>
