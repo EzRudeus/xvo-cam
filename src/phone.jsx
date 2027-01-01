@@ -622,7 +622,7 @@ export function Phone() {
       </h2>
       {!d.busy && <PhonePrivacy />}
       {d.error ? (
-        <p>{d.error}</p>
+        <p role="alert">{d.error}</p>
       ) : (
         <>
           <p>
