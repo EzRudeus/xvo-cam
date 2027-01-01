@@ -814,7 +814,7 @@ export function ReceivedPhoto({ blob, clear }) {
       <div>
         Latest photo
         <br />
-        <small>{label}</small>
+        <small role="status">{label}</small>
       </div>
       <a
         download={
