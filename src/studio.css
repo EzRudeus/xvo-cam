@@ -1,8 +1,10 @@
 :root {
-  --line: #ffffff16;
-  --ink: #16171c;
-  --lime: #c1fc72;
-  --muted: #aaaebc;
+  --line: #393735;
+  --ink: #201f1e;
+  --lime: #93d2b5;
+  --muted: #bbb6ae;
+  --panel: #201f1e;
+  color: #f2efe8;
 }
 body {
   min-height: 100dvh;

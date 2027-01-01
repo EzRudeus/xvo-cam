@@ -269,7 +269,7 @@ function Studio({ id, add, remove }) {
                 (document.documentElement.dataset.theme = e.target.value)
               }
             >
-              <option value="">Lime</option>
+              <option value="">Mint</option>
               <option value="ice">Ice</option>
               <option value="peach">Peach</option>
             </select>
