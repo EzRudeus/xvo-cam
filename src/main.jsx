@@ -259,7 +259,7 @@ function Studio({ id, add, remove }) {
         <header>
           <div className="wrap">
             <div className="brand">
-              <img width="32" src="/xvo.svg" alt="" />
+              <img width="32" style={{ aspectRatio: "1" }} src="/xvo.svg" alt="" />
               XVO <span>Cam</span>
             </div>
             <select
