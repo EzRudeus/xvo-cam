@@ -1,3 +1,4 @@
+import { desktop } from "./desktop.js";
 import { PrivacyPage } from "./Privacy.jsx";
 import { Desk } from "./Desk.jsx";
 import { trackRotation } from "./camera.js";
@@ -522,6 +523,9 @@ function Studio({ id, add, remove }) {
         )}
         <footer>
           <span> XVO CAM / WEBRTC </span>
+          {id === 1 && (desktop ? <span>Rust desktop · Local studio</span> : (
+            <a className="desktopDownload" href="https://github.com/EzRudeus/xvo-cam/releases/latest">Download desktop app ↓</a>
+          ))}
           <a href="/privacy" aria-label="Terms & Privacy (opens in a new tab)" target="_blank" rel="noreferrer">Terms &amp; Privacy</a>
           <span>Video only · Recording optional</span>
         </footer>

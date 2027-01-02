@@ -6,3 +6,6 @@ dist/
 *.key
 *.pfx
 public/vision/
+/desktop/target/
+!.env.desktop
+/desktop/dist/

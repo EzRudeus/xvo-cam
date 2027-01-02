@@ -495,3 +495,18 @@ dialog img {
   cursor: pointer;
   accent-color: var(--lime);
 }
+
+footer a.desktopDownload {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--lime);
+  background: var(--panel);
+  text-decoration: none;
+}
+footer a.desktopDownload:hover {
+  background: var(--lime);
+  color: #101713;
+}

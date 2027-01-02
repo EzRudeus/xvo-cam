@@ -1,3 +1,4 @@
+import { desktop } from "./desktop.js";
 import { PhonePrivacy } from "./Privacy.jsx";
 import { adjust, ranges, proControls, autoStep } from "./pro.js";
 import { watchOrientation, adaptive, setColor } from "./camera.js";
@@ -11,7 +12,7 @@ import {
   describe,
 } from "./quality.js";
 import { hostedSignal } from "./hosted.js";
-const hosted =
+const hosted = desktop ||
   location.protocol === "https:" &&
   !/^([0-9]+\.){3}[0-9]+$/.test(location.hostname);
 import React, { useEffect, useRef, useState } from "react";

@@ -1,3 +1,4 @@
+import { phoneOrigin } from "./desktop.js";
 // The QR secret stays in the URL fragment. Only its hash is used for discovery.
 export function hostedSignal(sender, fragment) {
   let node,
@@ -73,7 +74,7 @@ export function hostedSignal(sender, fragment) {
         );
       else {
         clearTimeout(connecting);
-        emit({ url: location.origin + "/phone#" + id });
+        emit({ url: phoneOrigin + "/phone#" + id });
       }
     });
     node.on("connection", (conn) => {
